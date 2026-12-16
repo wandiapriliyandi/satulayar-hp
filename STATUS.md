@@ -1,0 +1,261 @@
+# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.5.2 JADI
+
+- Dibuat: 16 Des 2026 malam WIB, atas perintah Wandi via WhatsApp:
+  "Buatkan SatuLayar versi HP (APK)". Tambahan malam yang sama: VPN khusus
+  jalan di aplikasi SatuLayar saja, Wandi tidak punya akun/server VPN dan
+  meminta dicarikan yang gratis → jalur Proton VPN Free + impor config
+  WireGuard (lihat seksi VPN). Tambahan 21.10 WIB: "sy butuh kategori.
+  jd gampang pencarian" → kategori + pencarian di v1.2.0; 21.11 WIB
+  "n kategori bisa d buka tutup" → kategori buka-tutup v1.3.0; koreksi
+  desain 21.11 WIB "knp pke halaman kartu? knp ga pke menu sidebar" →
+  navigasi sidebar seperti desktop di v1.4.0, halaman kartu dihapus.
+  Ketetapan RAM 21.12 WIB "agar ringan ram, halaman yg sedang tidak
+  d buka ya d nonaktifkan kan?" → v1.4.1: hanya satu WebView aktif;
+  21.13 WIB "klo gitu ad pilihan d aktifkan atau tidak. d halaman
+  dashboard" → v1.5.0: pilihan tetap aktif per layanan di dashboard.
+  21.35 WIB Wandi mengirim screenshot v1.5.0 berjalan di HP-nya dan
+  memerintahkan "hapus ini" untuk blok sambutan → v1.5.1: blok sambutan
+  (logo SL, judul, tagline, paragraf, tombol Buka menu layanan) dihapus,
+  dashboard langsung tampil paling atas, entri sidebar "Dashboard"
+  diganti "Dashboard". Screenshot itu bukti pertama aplikasi terpasang
+  dan berjalan di HP Wandi. 21.36 WIB "pindahin ke menu setting. untuk
+  vpn" → v1.5.2: semua kontrol VPN pindah ke halaman Pengaturan (entri
+  ⚙ Pengaturan di sidebar); dashboard dan sidebar bersih dari kartu/
+  status VPN. Jalur Cloudflare WARP gratis tanpa daftar sudah
+  disampaikan ke Wandi tetapi BELUM disetujui, jadi tidak ditanam.
+- Konsep sama dengan desktop (~/workspace/sodium-rebrand/STATUS.md):
+  **hub layanan dalam satu jendela, BUKAN browser bebas** (keputusan Wandi
+  10 Des 2026: browsing bebas dibatalkan). Tidak ada address bar/tab bebas.
+- Tidak ada push GitHub/repo baru pada fase ini (sesuai brief).
+
+## Hasil
+
+- APK terbaru: `SatuLayarHP-v1.5.2.apk` di folder ini (menimpa v1.5.1)
+  - Ukuran: **2.935.046 byte** (±2,8 MB — mesin WireGuard native
+    arm64-v8a + armeabi-v7a; v1.0.0 tanpa VPN hanya 96.086 byte)
+  - SHA256: `543c748cb94161577c187b58d13ade68e920a32cfc5d5d7367c7954968d4be87`
+  - Paket: `id.satulayar.hp`, versionCode 9, versionName 1.5.2
+  - APK versi lama tetap ada di folder ini sebagai riwayat
+  - minSdk 24 (Android 7.0), targetSdk 34
+  - Tanda tangan: debug keystore yang sama dengan APK Wandi lain di VM ini
+    (CN=Android Debug) — bisa dipasang sideload, bukan untuk Play Store.
+- Ikon: tile kuning huruf SL hitam, senada ikon desktop
+  (`tools/buat_ikon.py`, termasuk ikon adaptif).
+
+## Fitur fase 1
+
+- Navigasi utama menu sidebar seperti desktop (v1.4.0, menggantikan
+  halaman kartu): drawer dari kiri lewat tombol ☰, bisa dibuka juga dari
+  dalam layanan yang sedang tampil. Sidebar berisi pencarian, tombol
+  Tambah layanan, daftar layanan berkelompok per kategori buka-tutup
+  (baris layanan: avatar inisial, nama, host,
+  menu ⋮ Buka/Ubah/Tutup/Hapus; ketuk lama = menu yang sama), pintasan
+  Dashboard, dan status VPN. Area utama menampilkan layanan terpilih
+  (WebView) atau dashboard (logo, tombol buka menu, status profil,
+  kartu VPN) bila belum ada layanan dipilih.
+- Tambah/edit/hapus layanan (nama + URL). URL tanpa skema otomatis
+  `https://`, kecuali host lokal/privat (192.168.x.x, 10.x, 172.16–31.x,
+  localhost, *.local) otomatis `http://` — untuk server lokal seperti SIM.
+  Mengubah nama/URL tidak menghapus data login. Menghapus layanan ikut
+  menghapus profil datanya (dinyatakan di dialog konfirmasi).
+- Layanan bawaan awal (bisa dihapus/diubah): Muse, WhatsApp Web
+  (mode desktop aktif), Gmail, YouTube, Instagram, TikTok.
+- Layanan dibuka di area utama: bilah atas berisi ☰ sidebar, nama + host
+  aktif, ⟳ muat ulang, menu ⋮ (Muat ulang, Buka di browser luar, Salin
+  tautan, Aktif/matikan mode desktop, Ubah layanan, Tutup layanan,
+  Dashboard). Tombol Back HP: tutup sidebar bila
+  terbuka, lalu mundur riwayat halaman, lalu ke dashboard.
+- **Pilihan "Tetap aktif di latar" per layanan** (v1.5.0), diatur di
+  dashboard pada dashboard (saklar tiap layanan + ringkasan berapa
+  layanan diatur tetap aktif dan berapa WebView sedang hidup, tanpa
+  klaim angka RAM) dan juga di form tambah/ubah layanan. Default MATI
+  (ringan): pindah layanan menghancurkan WebView sebelumnya. DINYALAKAN:
+  WebView layanan itu tetap hidup tersembunyi saat ditinggal (cepat
+  kembali, makan RAM), ditandai ● di sidebar/dashboard. Mematikan saklar
+  langsung menonaktifkan panel latarnya. Pilihan tersimpan persisten per
+  layanan; data lama aman (default mati). Jumlah yang dinyalakan tidak
+  dibatasi aplikasi — batasnya RAM HP, Android bisa membunuh proses bila
+  RAM penuh. Data login selalu tersimpan di profil terpisah dan URL
+  terakhir disimpan, jadi layanan yang dinonaktifkan membuka lagi
+  halaman terakhirnya dengan login tetap ada; menu "Kembali ke alamat
+  awal" mengosongkan URL terakhir. Konsekuensi pilihan mati: muat ulang
+  sebentar saat kembali, scroll/form belum tersimpan bisa hilang.
+- Tautan http/https tetap di dalam layanan (termasuk pindah domain untuk
+  login); skema lain (intent://, whatsapp://, tel:, mailto:) diteruskan ke
+  aplikasi luar. Tautan target=_blank dibuka di WebView yang sama.
+- Mode desktop per layanan (User-Agent desktop), bisa diubah dari dialog
+  tambah/ubah maupun dari menu di dalam layanan; tersimpan.
+- Unggah berkas dari halaman web (input file) didukung; permintaan
+  kamera/mikrofon web diteruskan ke izin Android; halaman error jaringan
+  menampilkan layar "Gagal memuat layanan" + Coba lagi; error sertifikat SSL
+  ditolak (tidak dilanjutkan).
+- Status profil ditampilkan jujur di dashboard: "Profil terpisah aktif" atau
+  "tidak didukung" + versi WebView HP, sesuai pemeriksaan saat aplikasi jalan.
+
+## Isolasi akun per layanan (inti konsep) — mekanisme & bukti
+
+- Mekanisme: API multi-profil resmi AndroidX WebKit 1.9.0
+  (`ProfileStore.getOrCreateProfile`, `WebViewCompat.setProfile`,
+  fitur `WebViewFeature.MULTI_PROFILE`). Tiap layanan punya nama profil tetap
+  `svc_<id layanan>`; profil dipasang ke WebView **segera sesudah WebView
+  dibuat, sebelum URL dimuat**. Menurut dokumentasi resmi Android, tiap
+  profil adalah sesi browsing tersendiri dengan cookie, web storage,
+  geolocation, dan service worker sendiri.
+- Cookie pihak ketiga diizinkan pada CookieManager **profil itu sendiri**
+  (bukan global), dan di-flush saat halaman selesai / aplikasi dijeda.
+- Hapus layanan memanggil `ProfileStore.deleteProfile` untuk profilnya.
+- Syarat jalan: Android System WebView di HP harus mendukung MULTI_PROFILE
+  (WebView modern; fitur ini ada sejak androidx.webkit 1.9.0-alpha01 untuk
+  WebView yang mendukungnya). Aplikasi memeriksa dukungan ini saat berjalan
+  dan menampilkannya di hub. **Bila WebView HP tidak mendukung, layanan tetap
+  dibuka tetapi akun antar layanan bisa berbagi** — aplikasi menyatakan itu
+  di layar, tidak mengklaim terpisah.
+- Bukti di mesin ini: string `setProfile`, `getOrCreateProfile`,
+  `deleteProfile`, `MULTI_PROFILE` ada di dex APK final; audit kelas lulus.
+- **Belum terbukti di HP asli** (tidak ada HP/emulator terhubung ke VM).
+  Bukti akhir: di HP Wandi hub menampilkan "Profil terpisah aktif", lalu
+  login dua akun berbeda pada dua layanan sejenis (mis. tambah "Gmail 2")
+  dan keduanya tetap login masing-masing sesudah keluar-masuk layanan.
+
+## Kategori + pencarian (v1.2.0) + buka-tutup (v1.3.0)
+
+- Tiap layanan punya kategori. Bawaan yang ditawarkan: AI, Chat, Email,
+  Video, Sosial, Kerja, Lainnya. Di form tambah/ubah ada kolom kategori
+  (bisa ketik kategori buatan sendiri) plus chip pilihan cepat berisi
+  kategori bawaan dan kategori yang sudah dipakai.
+- Sidebar: kolom pencarian "Cari layanan…" (mencari nama, host, dan
+  kategori). Daftar dikelompokkan per kategori dengan kepala kelompok.
+  (Chip filter kategori v1.2.0 dihapus pada rombakan sidebar v1.4.0 —
+  pengelompokan + pencarian menggantikannya.)
+- Layanan bawaan awal: Muse=AI, WhatsApp Web=Chat, Gmail=Email,
+  YouTube=Video, Instagram/TikTok=Sosial.
+- Migrasi aman dari v1.1.0: data lama belum punya field kategori; saat
+  dimuat, layanan tetap utuh (id/nama/URL/mode desktop sama, profil login
+  tidak berubah) dan kategorinya ditebak dari host/nama untuk layanan yang
+  dikenal (Muse→AI, WhatsApp→Chat, Gmail→Email, YouTube→Video,
+  Instagram/TikTok→Sosial), selain itu Lainnya. Sesudah penyimpanan
+  berikutnya kategori tersimpan permanen dan bisa diubah bebas.
+- Nama kategori yang hanya beda huruf besar/kecil dianggap satu kategori.
+- Buka-tutup kategori (v1.3.0): ketuk kepala kelompok (▾/▸ + nama +
+  jumlah layanan) untuk membuka/menutup daftarnya. Keadaan tutup tiap
+  kategori tersimpan persisten (SharedPreferences `kategori_tertutup`),
+  tidak reset saat aplikasi dibuka lagi. Ada tombol Buka semua /
+  Tutup semua. Saat mencari atau filter kategori dipilih, kelompok yang
+  berisi hasil dipaksa terbuka supaya hasil tidak tersembunyi, tanpa
+  mengubah keadaan tutup yang tersimpan.
+
+## VPN khusus SatuLayar (v1.1.0)
+
+- Mesin: library tunnel resmi WireGuard `com.wireguard.android:tunnel`
+  1.0.20260102 dari Maven Central (Apache-2.0), disimpan di `deps/`
+  (SHA256 AAR `2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119`).
+  Native lib yang dikemas: arm64-v8a + armeabi-v7a (x86/x86_64 emulator
+  tidak dikemas).
+- Khusus aplikasi ini: config hasil impor dibangun ulang dengan
+  `Interface.Builder.includeApplication(paket aplikasi ini)` sebelum
+  dinyalakan. Terbukti dari bytecode GoBackend: daftar includedApplications
+  diterjemahkan menjadi `VpnService.Builder.addAllowedApplication(...)`.
+  Apa pun isi IncludedApplications pada file impor, yang masuk VPN hanya
+  `id.satulayar.hp`; aplikasi lain di HP tidak ikut.
+- Sumber config: file .conf milik Wandi sendiri. **Tidak ada kredensial/
+  server VPN gratis acak yang ditanam di APK**, dan server VPN Gate tidak
+  dipakai sebagai default (log koneksi + relawan tak dikenal).
+  Jalur gratis yang disarankan di UI aplikasi: daftar Proton VPN Free,
+  unduh config WireGuard server free, impor di SatuLayar.
+- UI di halaman Pengaturan (v1.5.2; sebelumnya di dashboard): kartu
+  "VPN khusus SatuLayar" berisi status jujur
+  (belum ada config / mati / menyambung / aktif / gagal + alasan),
+  server endpoint dari config, penjelasan singkat, tombol Nyalakan/Matikan
+  VPN, Impor .conf (pemilih berkas), Tempel config, Hapus config.
+  Izin VPN Android diminta lewat dialog sistem saat pertama menyalakan;
+  penolakan izin ditampilkan sebagai status, bukan diam.
+- Config tersimpan di penyimpanan internal aplikasi
+  (`files/wireguard.conf`, hanya bisa dibaca aplikasi ini) karena berisi
+  private key. Validasi saat impor memakai parser resmi WireGuard;
+  config rusak / tanpa [Peer] / tanpa Endpoint ditolak dengan pesan.
+- Manifest: service `GoBackend$VpnService` exported=false,
+  permission BIND_VPN_SERVICE, intent-filter android.net.VpnService
+  (terbukti di manifest APK final via aapt dump xmltree).
+- Status "VPN aktif" berarti antarmuka tunnel naik menurut backend;
+  handshake ke server tetap bergantung config/server/jaringan.
+- **Koneksi nyata ke server Proton BELUM terverifikasi** — tidak ada akun
+  Wandi dan tidak ada HP/emulator di VM. Bukti akhir di HP Wandi: impor
+  config Proton, nyalakan, status aktif, lalu layanan di SatuLayar
+  menunjukkan IP/lokasi server VPN sedangkan aplikasi lain tidak berubah.
+
+## Cara build
+
+Pipeline manual yang sudah terbukti di VM ini untuk APK Wandi lain
+(Gradle tidak dipakai): aapt2 → javac (JDK 17) → d8 → zipalign → apksigner.
+
+```bash
+bash ~/workspace/satulayar-hp/build.sh
+```
+
+Dependensi: androidx.webkit 1.9.0 (+ annotation, Pair/ObjectsCompat dari
+androidx.core, collection) dari `~/mbuild`, plus library tunnel WireGuard
+di `deps/`. d8 memakai build-tools 35.0.0 di `~/tools/build-tools-35.0.0`
+karena d8 34 crash (NPE) pada kelas enum library tunnel; aapt2/zipalign/
+apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
+(MainActivity, ServiceActivity, Layanan, UrlUtil, Ui, VpnManager).
+
+## Verifikasi yang sudah dilakukan
+
+- `apksigner verify` lulus; `aapt dump badging`: paket id.satulayar.hp,
+  versi 1.0.0, sdk 24/34, izin sesuai manifest.
+- `zipalign -c` lulus.
+- Audit kelas hilang (`tools/audit_kelas.py`, diadaptasi dari audit UnduhKu):
+  v1.5.2 **LULUS** — dirujuk 573, terdefinisi 305, hilang bukan-framework 0
+  (termasuk kelas wajib VpnManager/GoBackend/VpnService/Config).
+  Pada v1.0.0 audit sempat menemukan 1 kelas hilang sungguhan
+  (ObjectsCompat dirujuk Pair); diperbaiki lalu build ulang dan lulus.
+- Uji logika config VPN di JVM (`tools/UjiVpnConfig.java`, kunci contoh
+  buatan): **10/10 lulus** — parse .conf, endpoint terbaca, config asal yang
+  menyebut aplikasi lain dipaksa menjadi hanya id.satulayar.hp, alamat/DNS
+  dipertahankan, config rusak ditolak.
+- Uji logika kategori di JVM (`tools/UjiKategori.java`): **33/33 lulus** —
+  tebakan kategori migrasi, normalisasi, urutan/dedupe daftar kategori,
+  pencarian + filter, logika buka/tutup termasuk paksa-buka saat mencari,
+  pemilihan URL terakhir, dan default tetap aktif mati.
+- Isi APK v1.5.2: classes.dex + libwg-go/libwg/libwg-quick untuk
+  arm64-v8a dan armeabi-v7a; string addAllowedApplication,
+  includeApplication, teks UI VPN, dan setProfile ada di dex.
+- Uji logika URL di JVM (`tools/UjiUrl.java`): **21 lulus, 0 gagal**
+  (normalisasi https/http lokal, penolakan skema lain, hostOf).
+- Ikon dilihat visual: tile kuning SL hitam benar.
+- TIDAK dilakukan: pasang & jalankan di HP/emulator (tidak ada perangkat
+  terhubung ke VM). Semua perilaku runtime di atas adalah dari kode +
+  dokumentasi API, bukan dari uji perangkat.
+
+## Batasan jujur fase 1
+
+- Layanan yang tetap aktif di latar pun tidak menerima notifikasi push
+  seperti aplikasi asli (ini WebView): pesan baru terlihat saat layanan
+  dibuka, tidak ada bunyi notifikasi HP dari layanan latar.
+- Sidebar dibuka lewat tombol ☰ (belum ada geser tepi/swipe untuk membuka);
+  menutupnya bisa ketuk area gelap, tombol ✕, memilih layanan, atau Back.
+- Login Google di dalam WebView kadang ditolak Google
+  ("browser tidak aman"/disallowed_useragent) — penanda `; wv` sudah dibuang
+  dari User-Agent untuk menguranginya, tetapi Gmail/Google bisa tetap
+  menolak di sebagian HP. Belum teruji di HP Wandi.
+- WhatsApp Web di HP yang sama sulit ditautkan (perlu pindai QR dari HP
+  utama); layanan ini berguna bila akun WA utama ada di HP lain.
+- Unduhan dari halaman web diteruskan ke browser luar (cookie profil tidak
+  ikut, jadi unduhan yang butuh login bisa gagal). Unggah berkas didukung.
+- Tidak ada notifikasi layanan, tidak ada jalan latar belakang, tidak ada
+  kunci PIN/biometrik seperti desktop, tidak ada impor/ekspor daftar layanan.
+- `usesCleartextTraffic=true`: layanan http (termasuk server lokal) diizinkan
+  karena layanan ditambahkan sendiri oleh pengguna.
+- Tanda tangan debug: untuk sideload pribadi; pembaruan harus memakai
+  keystore yang sama agar bisa menimpa versi lama.
+
+## Utang fase berikutnya (hanya bila Wandi memerintahkan)
+
+1. Uji HP Wandi: status profil, isolasi dua akun, login tiap layanan bawaan,
+   dan VPN dengan config Proton VPN Free milik Wandi (impor, nyalakan,
+   cek IP layanan berubah sedangkan aplikasi lain tidak).
+2. Unduhan di dalam aplikasi memakai cookie profil (DownloadManager).
+3. Kunci aplikasi (PIN/biometrik) seperti desktop.
+4. Notifikasi / layanan tetap hidup di latar belakang.
+5. Impor/ekspor daftar layanan; urutan layanan bisa digeser.
+6. Repo GitHub + rilis, bila Wandi meminta (fase 1 lokal saja).
