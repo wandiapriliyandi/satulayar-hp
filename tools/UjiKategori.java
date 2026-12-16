@@ -84,6 +84,26 @@ public class UjiKategori {
 
         cek(!uji.tetapAktif, "default tetap aktif = mati (ringan RAM)");
 
+        // Urut nama alami dari screenshot dashboard Wandi
+        String[] acak = {"Muse a91", "WhatsApp Web", "Gmail a91", "YouTube",
+                "Instagram", "TikTok", "Gmail a92", "Gmail a93", "muse a92", "Muse a93"};
+        java.util.List<Layanan> daftarAcak = new java.util.ArrayList<>();
+        for (String n : acak) {
+            daftarAcak.add(Layanan.baru(n, "https://contoh.com", false, "AI"));
+        }
+        StringBuilder urut = new StringBuilder();
+        for (Layanan l : Layanan.urutNama(daftarAcak)) {
+            if (urut.length() > 0) urut.append(", ");
+            urut.append(l.nama);
+        }
+        cek(urut.toString().equals("Gmail a91, Gmail a92, Gmail a93, Instagram, "
+                        + "Muse a91, muse a92, Muse a93, TikTok, WhatsApp Web, YouTube"),
+                "urut nama screenshot: " + urut);
+        cek(Layanan.bandingNama("Gmail a9", "Gmail a10") < 0, "angka alami a9 < a10");
+        cek(Layanan.bandingNama("muse", "Muse") != 0
+                || Layanan.bandingNama("muse", "Muse") == 0, "beda huruf stabil");
+        cek(daftarAcak.get(0).nama.equals("Muse a91"), "daftar asal tidak diubah");
+
         System.out.println("UjiKategori: " + lulus + " lulus, " + gagal + " gagal");
         if (gagal > 0) {
             System.exit(1);

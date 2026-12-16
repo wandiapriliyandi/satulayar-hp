@@ -133,6 +133,63 @@ public final class Layanan {
         return !tertutup.contains(normalisasiKategori(kategori).toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * Bandingkan dua nama untuk urut A-Z alami: tidak peka huruf besar/kecil
+     * dan angka dibandingkan sebagai bilangan, jadi "Gmail a9" sebelum
+     * "Gmail a10" dan "muse a92" di antara "Muse a91" dan "Muse a93".
+     */
+    public static int bandingNama(String a, String b) {
+        String x = a == null ? "" : a.trim();
+        String y = b == null ? "" : b.trim();
+        int i = 0;
+        int j = 0;
+        while (i < x.length() && j < y.length()) {
+            char cx = x.charAt(i);
+            char cy = y.charAt(j);
+            if (Character.isDigit(cx) && Character.isDigit(cy)) {
+                int awalX = i;
+                while (i < x.length() && Character.isDigit(x.charAt(i))) {
+                    i++;
+                }
+                int awalY = j;
+                while (j < y.length() && Character.isDigit(y.charAt(j))) {
+                    j++;
+                }
+                String angkaX = x.substring(awalX, i).replaceFirst("^0+(?!$)", "");
+                String angkaY = y.substring(awalY, j).replaceFirst("^0+(?!$)", "");
+                if (angkaX.length() != angkaY.length()) {
+                    return angkaX.length() < angkaY.length() ? -1 : 1;
+                }
+                int beda = angkaX.compareTo(angkaY);
+                if (beda != 0) {
+                    return beda;
+                }
+            } else {
+                int beda = Character.compare(
+                        Character.toLowerCase(cx), Character.toLowerCase(cy));
+                if (beda != 0) {
+                    return beda;
+                }
+                i++;
+                j++;
+            }
+        }
+        if (i < x.length()) {
+            return 1;
+        }
+        if (j < y.length()) {
+            return -1;
+        }
+        return x.compareTo(y);
+    }
+
+    /** Salinan daftar layanan terurut nama A-Z alami; daftar asal tidak diubah. */
+    public static List<Layanan> urutNama(List<Layanan> daftar) {
+        List<Layanan> hasil = new ArrayList<>(daftar);
+        hasil.sort((a, b) -> bandingNama(a.nama, b.nama));
+        return hasil;
+    }
+
     /** URL yang dimuat saat layanan dibuka: URL terakhir bila valid, selain itu URL awal. */
     public String urlUntukDibuka() {
         if (urlTerakhir != null && UrlUtil.isHttp(urlTerakhir.trim())) {

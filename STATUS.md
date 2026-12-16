@@ -1,4 +1,4 @@
-# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.6.0 JADI + REPO GITHUB
+# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.6.1 JADI + REPO GITHUB
 
 - Dibuat: 16 Des 2026 malam WIB, atas perintah Wandi via WhatsApp:
   "Buatkan SatuLayar versi HP (APK)". Tambahan malam yang sama: VPN khusus
@@ -25,6 +25,9 @@
   disampaikan ke Wandi tetapi BELUM disetujui, jadi tidak ditanam.
   21.36 WIB "tambahkan update apk jg d setting" + "ke git" → v1.6.0:
   pembaruan aplikasi di Pengaturan bersumber GitHub (repo di bawah).
+  21.40 WIB "harusnya sort by name" (screenshot dashboard) → v1.6.1:
+  daftar layanan urut nama A-Z alami di dashboard dan di dalam tiap
+  kategori sidebar; urutan kategori tidak berubah.
 - Konsep sama dengan desktop (~/workspace/sodium-rebrand/STATUS.md):
   **hub layanan dalam satu jendela, BUKAN browser bebas** (keputusan Wandi
   10 Des 2026: browsing bebas dibatalkan). Tidak ada address bar/tab bebas.
@@ -36,13 +39,13 @@
 
 ## Hasil
 
-- APK terbaru: `SatuLayarHP-v1.6.0.apk` di folder ini (menimpa v1.5.2)
-  - Ukuran: **2.939.142 byte** (±2,8 MB — mesin WireGuard native
+- APK terbaru: `SatuLayarHP-v1.6.1.apk` di folder ini (menimpa v1.6.0)
+  - Ukuran: **2.943.238 byte** (±2,8 MB — mesin WireGuard native
     arm64-v8a + armeabi-v7a; v1.0.0 tanpa VPN hanya 96.086 byte)
-  - SHA256: `7f543c4c44a6e7a40b160b2c869c05f78f920c2306ad8db243d80dd6da5e3fd3`
-  - Paket: `id.satulayar.hp`, versionCode 10, versionName 1.6.0
-  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.6.0
-  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.6.0.apk
+  - SHA256: `dd4a6a20f5a769c7990eb5ff150a28f01a88a3648c468682c263d8dd7b1baedc`
+  - Paket: `id.satulayar.hp`, versionCode 11, versionName 1.6.1
+  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.6.1
+  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.6.1.apk
     (blob SHA di repo identik dengan berkas lokal; unggah aset rilis via
     uploads.github.com ditolak 401 karena host itu tidak terdaftar di
     kredensial GitHub Muse, jadi APK ditaruh di folder rilis/ repo)
@@ -216,7 +219,7 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
   versi 1.0.0, sdk 24/34, izin sesuai manifest.
 - `zipalign -c` lulus.
 - Audit kelas hilang (`tools/audit_kelas.py`, diadaptasi dari audit UnduhKu):
-  v1.6.0 **LULUS** — dirujuk 583, terdefinisi 313, hilang bukan-framework 0
+  v1.6.1 **LULUS** — dirujuk 584, terdefinisi 314, hilang bukan-framework 0
   (termasuk kelas wajib VpnManager/GoBackend/VpnService/Config).
   Pada v1.0.0 audit sempat menemukan 1 kelas hilang sungguhan
   (ObjectsCompat dirujuk Pair); diperbaiki lalu build ulang dan lulus.
@@ -224,11 +227,12 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
   buatan): **10/10 lulus** — parse .conf, endpoint terbaca, config asal yang
   menyebut aplikasi lain dipaksa menjadi hanya id.satulayar.hp, alamat/DNS
   dipertahankan, config rusak ditolak.
-- Uji logika kategori di JVM (`tools/UjiKategori.java`): **33/33 lulus** —
+- Uji logika kategori di JVM (`tools/UjiKategori.java`): **37/37 lulus** —
   tebakan kategori migrasi, normalisasi, urutan/dedupe daftar kategori,
   pencarian + filter, logika buka/tutup termasuk paksa-buka saat mencari,
-  pemilihan URL terakhir, dan default tetap aktif mati.
-- Isi APK v1.6.0: classes.dex + libwg-go/libwg/libwg-quick untuk
+  pemilihan URL terakhir, default tetap aktif mati, dan urut nama alami
+  dari daftar screenshot dashboard Wandi.
+- Isi APK v1.6.1: classes.dex + libwg-go/libwg/libwg-quick untuk
   arm64-v8a dan armeabi-v7a; string addAllowedApplication,
   includeApplication, teks UI VPN, dan setProfile ada di dex.
 - Uji logika URL di JVM (`tools/UjiUrl.java`): **21 lulus, 0 gagal**

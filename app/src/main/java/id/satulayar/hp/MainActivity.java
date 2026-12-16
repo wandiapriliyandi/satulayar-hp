@@ -343,7 +343,7 @@ public class MainActivity extends Activity {
         status.setLayoutParams(statusLp);
         isi.addView(status);
 
-        TextView kaki = Ui.text(this, "SatuLayar HP v1.6.0", 12, Ui.MUTED, false);
+        TextView kaki = Ui.text(this, "SatuLayar HP v1.6.1", 12, Ui.MUTED, false);
         kaki.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams kakiLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -584,7 +584,7 @@ public class MainActivity extends Activity {
             if (!terbuka) {
                 continue;
             }
-            for (Layanan l : grup) {
+            for (Layanan l : Layanan.urutNama(grup)) {
                 daftarSidebar.addView(barisLayanan(l));
             }
         }
@@ -1235,7 +1235,7 @@ public class MainActivity extends Activity {
             dashboard.addView(Ui.text(this, "Belum ada layanan.", 13, Ui.MUTED, false));
             return;
         }
-        for (final Layanan l : layanan) {
+        for (final Layanan l : Layanan.urutNama(layanan)) {
             LinearLayout baris = new LinearLayout(this);
             baris.setOrientation(LinearLayout.HORIZONTAL);
             baris.setGravity(Gravity.CENTER_VERTICAL);
