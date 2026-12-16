@@ -1,4 +1,4 @@
-# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.5.2 JADI
+# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.6.0 JADI + REPO GITHUB
 
 - Dibuat: 16 Des 2026 malam WIB, atas perintah Wandi via WhatsApp:
   "Buatkan SatuLayar versi HP (APK)". Tambahan malam yang sama: VPN khusus
@@ -23,18 +23,29 @@
   ⚙ Pengaturan di sidebar); dashboard dan sidebar bersih dari kartu/
   status VPN. Jalur Cloudflare WARP gratis tanpa daftar sudah
   disampaikan ke Wandi tetapi BELUM disetujui, jadi tidak ditanam.
+  21.36 WIB "tambahkan update apk jg d setting" + "ke git" → v1.6.0:
+  pembaruan aplikasi di Pengaturan bersumber GitHub (repo di bawah).
 - Konsep sama dengan desktop (~/workspace/sodium-rebrand/STATUS.md):
   **hub layanan dalam satu jendela, BUKAN browser bebas** (keputusan Wandi
   10 Des 2026: browsing bebas dibatalkan). Tidak ada address bar/tab bebas.
-- Tidak ada push GitHub/repo baru pada fase ini (sesuai brief).
+- Repo GitHub (sejak v1.6.0, atas perintah Wandi "ke git"):
+  **https://github.com/wandiapriliyandi/satulayar-hp** (publik, supaya
+  cek pembaruan tanpa login). Source di-push ke sana; keystore, config
+  VPN, dan rahasia tidak ikut (.gitignore menutup *.apk di root,
+  *.keystore, *.jks, *.conf).
 
 ## Hasil
 
-- APK terbaru: `SatuLayarHP-v1.5.2.apk` di folder ini (menimpa v1.5.1)
-  - Ukuran: **2.935.046 byte** (±2,8 MB — mesin WireGuard native
+- APK terbaru: `SatuLayarHP-v1.6.0.apk` di folder ini (menimpa v1.5.2)
+  - Ukuran: **2.939.142 byte** (±2,8 MB — mesin WireGuard native
     arm64-v8a + armeabi-v7a; v1.0.0 tanpa VPN hanya 96.086 byte)
-  - SHA256: `543c748cb94161577c187b58d13ade68e920a32cfc5d5d7367c7954968d4be87`
-  - Paket: `id.satulayar.hp`, versionCode 9, versionName 1.5.2
+  - SHA256: `7f543c4c44a6e7a40b160b2c869c05f78f920c2306ad8db243d80dd6da5e3fd3`
+  - Paket: `id.satulayar.hp`, versionCode 10, versionName 1.6.0
+  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.6.0
+  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.6.0.apk
+    (blob SHA di repo identik dengan berkas lokal; unggah aset rilis via
+    uploads.github.com ditolak 401 karena host itu tidak terdaftar di
+    kredensial GitHub Muse, jadi APK ditaruh di folder rilis/ repo)
   - APK versi lama tetap ada di folder ini sebagai riwayat
   - minSdk 24 (Android 7.0), targetSdk 34
   - Tanda tangan: debug keystore yang sama dengan APK Wandi lain di VM ini
@@ -205,7 +216,7 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
   versi 1.0.0, sdk 24/34, izin sesuai manifest.
 - `zipalign -c` lulus.
 - Audit kelas hilang (`tools/audit_kelas.py`, diadaptasi dari audit UnduhKu):
-  v1.5.2 **LULUS** — dirujuk 573, terdefinisi 305, hilang bukan-framework 0
+  v1.6.0 **LULUS** — dirujuk 583, terdefinisi 313, hilang bukan-framework 0
   (termasuk kelas wajib VpnManager/GoBackend/VpnService/Config).
   Pada v1.0.0 audit sempat menemukan 1 kelas hilang sungguhan
   (ObjectsCompat dirujuk Pair); diperbaiki lalu build ulang dan lulus.
@@ -217,7 +228,7 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
   tebakan kategori migrasi, normalisasi, urutan/dedupe daftar kategori,
   pencarian + filter, logika buka/tutup termasuk paksa-buka saat mencari,
   pemilihan URL terakhir, dan default tetap aktif mati.
-- Isi APK v1.5.2: classes.dex + libwg-go/libwg/libwg-quick untuk
+- Isi APK v1.6.0: classes.dex + libwg-go/libwg/libwg-quick untuk
   arm64-v8a dan armeabi-v7a; string addAllowedApplication,
   includeApplication, teks UI VPN, dan setProfile ada di dex.
 - Uji logika URL di JVM (`tools/UjiUrl.java`): **21 lulus, 0 gagal**
@@ -226,6 +237,28 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
 - TIDAK dilakukan: pasang & jalankan di HP/emulator (tidak ada perangkat
   terhubung ke VM). Semua perilaku runtime di atas adalah dari kode +
   dokumentasi API, bukan dari uji perangkat.
+
+
+## Pembaruan aplikasi + cara menerbitkan versi berikutnya (v1.6.0)
+
+- Di halaman Pengaturan ada kartu "Pembaruan aplikasi": versi terpasang,
+  tombol Cek pembaruan, dan bila ada versi lebih baru tampil nomor versi
+  + catatan + tombol Unduh & pasang (unduh APK dari dalam aplikasi
+  dengan persen, lalu buka pemasang Android; izin pasang dari sumber ini
+  diminta lewat pengaturan Android bila belum diberikan). Sudah terbaru
+  dan gagal cek/unduh ditampilkan sebagai pesan jujur.
+- URL cek pembaruan (stabil, publik):
+  https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/update.json
+  Isinya versionCode, versionName, apkUrl, catatan.
+- Pola rilis berikutnya:
+  1. Naikkan versionCode/versionName di build.sh + teks versi di aplikasi,
+     build dengan keystore yang sama (wajib, supaya update menimpa).
+  2. Perbarui update.json (versionCode, versionName, apkUrl ke
+     rilis/SatuLayarHP-vX.Y.Z.apk, catatan singkat).
+  3. Push source + update.json + APK baru ke folder rilis/ repo
+     wandiapriliyandi/satulayar-hp (Git Data API pola yang sama).
+  4. Buat GitHub Release tag vX.Y.Z dengan catatan + SHA256 APK.
+  5. Verifikasi update.json publik dan blob SHA APK di repo identik lokal.
 
 ## Batasan jujur fase 1
 
