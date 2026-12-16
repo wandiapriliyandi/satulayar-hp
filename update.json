@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "1.6.1",
-  "apkUrl": "https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.6.1.apk",
-  "catatan": "Daftar layanan urut nama A-Z di dashboard dan sidebar."
+  "versionCode": 12,
+  "versionName": "1.7.0",
+  "apkUrl": "https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.0.apk",
+  "catatan": "Profil login bersama: layanan seakun cukup login sekali, kelompok akun lain tetap terpisah."
 }

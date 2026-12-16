@@ -343,7 +343,7 @@ public class MainActivity extends Activity {
         status.setLayoutParams(statusLp);
         isi.addView(status);
 
-        TextView kaki = Ui.text(this, "SatuLayar HP v1.6.1", 12, Ui.MUTED, false);
+        TextView kaki = Ui.text(this, "SatuLayar HP v1.7.0", 12, Ui.MUTED, false);
         kaki.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams kakiLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -641,7 +641,9 @@ public class MainActivity extends Activity {
                 aktif ? Ui.YELLOW : Ui.TEXT, true);
         nama.setSingleLine(true);
         nama.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        TextView host = Ui.text(this, UrlUtil.hostOf(l.url), 11, Ui.MUTED, false);
+        TextView host = Ui.text(this, UrlUtil.hostOf(l.url)
+                + (l.pakaiProfilSendiri() ? "" : " • profil " + l.labelProfil()),
+                11, Ui.MUTED, false);
         host.setSingleLine(true);
         host.setEllipsize(android.text.TextUtils.TruncateAt.END);
         teks.addView(nama);
@@ -1021,15 +1023,44 @@ public class MainActivity extends Activity {
         cbLp.topMargin = Ui.dp(this, 8);
         desktop.setLayoutParams(cbLp);
 
+        // Pilihan profil login: sendiri (default), profil bersama yang
+        // sudah ada, mengikuti profil layanan lain, atau buat baru.
+        // Layanan dengan profil sama berbagi satu sesi login.
+        final String[] profilPilihan = {l == null ? "" : (l.profil == null ? "" : l.profil)};
+        final String[] labelPilihan = {l == null ? "" : (l.profilLabel == null ? "" : l.profilLabel)};
+        final TextView tombolProfil = Ui.text(this, "", 14, Ui.TEXT, true);
+        tombolProfil.setPadding(Ui.dp(this, 14), Ui.dp(this, 11), Ui.dp(this, 14), Ui.dp(this, 11));
+        tombolProfil.setBackground(Ui.rounded(Ui.CARD, Ui.CARD_STROKE, 12, this));
+        LinearLayout.LayoutParams profilLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        profilLp.topMargin = Ui.dp(this, 12);
+        tombolProfil.setLayoutParams(profilLp);
+        final Runnable gambarTombolProfil = () -> tombolProfil.setText("Profil login: "
+                + (profilPilihan[0].isEmpty() ? "Sendiri"
+                        : (labelPilihan[0].isEmpty() ? profilPilihan[0] : labelPilihan[0]))
+                + "  ▾");
+        gambarTombolProfil.run();
+        tombolProfil.setOnClickListener(v ->
+                dialogPilihProfil(l, profilPilihan, labelPilihan, gambarTombolProfil));
+        TextView keteranganProfil = Ui.text(this,
+                "Layanan dengan profil sama berbagi login, mis. Gmail a91 dan "
+                        + "Muse a91 memakai profil a91: login Google cukup sekali. "
+                        + "Profil berbeda tetap terpisah penuh.",
+                12, Ui.MUTED, false);
+        keteranganProfil.setPadding(0, Ui.dp(this, 6), 0, 0);
+
         isi.addView(nama);
         isi.addView(url);
         isi.addView(kategori);
         isi.addView(chipPilihanKategori(kategori));
+        isi.addView(tombolProfil);
+        isi.addView(keteranganProfil);
         isi.addView(desktop);
         isi.addView(tetapAktif);
         if (l != null) {
             TextView catatan = Ui.text(this,
-                    "Mengubah nama/alamat/kategori tidak menghapus data login layanan ini.",
+                    "Mengubah nama/alamat/kategori tidak menghapus data login. "
+                            + "Mengganti profil login akan mengganti sesi loginnya.",
                     12, Ui.MUTED, false);
             catatan.setPadding(0, Ui.dp(this, 8), 0, 0);
             isi.addView(catatan);
@@ -1054,9 +1085,14 @@ public class MainActivity extends Activity {
                 return;
             }
             String kategoriBaru = Layanan.normalisasiKategori(kategori.getText().toString());
+            boolean profilBerubah = l != null
+                    && !profilPilihan[0].equals(l.profil == null ? "" : l.profil);
+            Runnable simpan = () -> {
             if (l == null) {
                 Layanan baru = Layanan.baru(namaBaru, urlBaru, desktop.isChecked(), kategoriBaru);
                 baru.tetapAktif = tetapAktif.isChecked();
+                baru.profil = profilPilihan[0];
+                baru.profilLabel = labelPilihan[0];
                 layanan.add(baru);
                 Toast.makeText(this, "Layanan \"" + namaBaru + "\" ditambahkan",
                         Toast.LENGTH_SHORT).show();
@@ -1071,6 +1107,17 @@ public class MainActivity extends Activity {
                 l.desktop = desktop.isChecked();
                 l.kategori = kategoriBaru;
                 l.tetapAktif = tetapAktif.isChecked();
+                l.profil = profilPilihan[0];
+                l.profilLabel = labelPilihan[0];
+                if (profilBerubah) {
+                    // Profil WebView hanya bisa dipasang saat WebView dibuat:
+                    // panel lama dihancurkan, dibuka lagi memakai profil baru.
+                    Panel panelLama = panelHidup.get(l.id);
+                    if (panelLama != null) {
+                        tutupLayanan(panelLama);
+                    }
+                    l.urlTerakhir = "";
+                }
                 Panel panel = panelHidup.get(l.id);
                 if (panel != null) {
                     panel.layanan = l;
@@ -1099,6 +1146,102 @@ public class MainActivity extends Activity {
             }
             gambarSidebar();
             gambarDashboard();
+            dialog.dismiss();
+            };
+            if (profilBerubah) {
+                new AlertDialog.Builder(this)
+                        .setTitle("Ganti profil login?")
+                        .setMessage("Sesi login \"" + namaBaru + "\" akan berganti ke profil "
+                                + (profilPilihan[0].isEmpty() ? "sendiri"
+                                        : "\"" + labelPilihan[0] + "\"")
+                                + ". Login di profil lama tidak ikut pindah; "
+                                + "layanan ini akan memakai login yang ada di profil baru.")
+                        .setPositiveButton("Ganti profil", (d, w) -> simpan.run())
+                        .setNegativeButton("Batal", null)
+                        .show();
+            } else {
+                simpan.run();
+            }
+        });
+    }
+
+    /** Pilihan profil login untuk form tambah/ubah layanan. */
+    private void dialogPilihProfil(final Layanan l, final String[] profilPilihan,
+                                   final String[] labelPilihan, final Runnable sesudahPilih) {
+        final List<String> labelOpsi = new ArrayList<>();
+        final List<String> kunciOpsi = new ArrayList<>();
+        final List<String> namaOpsi = new ArrayList<>();
+        labelOpsi.add("Sendiri (profil layanan ini saja)");
+        kunciOpsi.add("");
+        namaOpsi.add("");
+        for (Map.Entry<String, String> e
+                : Layanan.daftarProfilBersama(layanan, l == null ? "" : l.id).entrySet()) {
+            labelOpsi.add("Profil bersama: " + e.getValue());
+            kunciOpsi.add(e.getKey());
+            namaOpsi.add(e.getValue());
+        }
+        for (Layanan lain : Layanan.urutNama(layanan)) {
+            if ((l != null && lain.id.equals(l.id)) || !lain.pakaiProfilSendiri()) {
+                continue;
+            }
+            labelOpsi.add("Ikuti profil " + lain.nama);
+            kunciOpsi.add(lain.profilSendiri());
+            namaOpsi.add(lain.nama);
+        }
+        labelOpsi.add("Buat profil bersama baru…");
+        kunciOpsi.add(null);
+        namaOpsi.add(null);
+        int terpilih = kunciOpsi.indexOf(profilPilihan[0]);
+        new AlertDialog.Builder(this)
+                .setTitle("Profil login")
+                .setSingleChoiceItems(labelOpsi.toArray(new String[0]), terpilih,
+                        (dialog, which) -> {
+                            dialog.dismiss();
+                            if (kunciOpsi.get(which) == null) {
+                                dialogBuatProfil(profilPilihan, labelPilihan, sesudahPilih);
+                            } else {
+                                profilPilihan[0] = kunciOpsi.get(which);
+                                labelPilihan[0] = namaOpsi.get(which);
+                                sesudahPilih.run();
+                            }
+                        })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    /** Buat profil bersama bernama baru, mis. "a91". */
+    private void dialogBuatProfil(final String[] profilPilihan, final String[] labelPilihan,
+                                  final Runnable sesudahPilih) {
+        final EditText kolomNama = kolom("Nama profil, mis. a91", "",
+                InputType.TYPE_CLASS_TEXT);
+        LinearLayout isi = new LinearLayout(this);
+        isi.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        isi.setPadding(pad, Ui.dp(this, 6), pad, 0);
+        isi.addView(kolomNama);
+        TextView keterangan = Ui.text(this,
+                "Semua layanan yang memakai profil ini berbagi satu login. "
+                        + "Login sekali di salah satunya, yang lain ikut login.",
+                12, Ui.MUTED, false);
+        keterangan.setPadding(0, Ui.dp(this, 8), 0, 0);
+        isi.addView(keterangan);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Profil bersama baru")
+                .setView(isi)
+                .setPositiveButton("Pakai profil ini", null)
+                .setNegativeButton("Batal", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String namaProfil = kolomNama.getText().toString().trim();
+            String kunci = Layanan.kunciProfilBersama(namaProfil);
+            if (kunci.isEmpty()) {
+                kolomNama.setError("Nama profil wajib diisi");
+                return;
+            }
+            profilPilihan[0] = kunci;
+            labelPilihan[0] = namaProfil;
+            sesudahPilih.run();
             dialog.dismiss();
         });
     }
@@ -1150,8 +1293,13 @@ public class MainActivity extends Activity {
     private void konfirmasiHapus(final Layanan l) {
         new AlertDialog.Builder(this)
                 .setTitle("Hapus \"" + l.nama + "\"?")
-                .setMessage("Layanan ini dihapus dari sidebar beserta data loginnya "
-                        + "(cookie dan storage profilnya). Tindakan ini tidak bisa dibatalkan.")
+                .setMessage(Layanan.profilMasihDipakai(layanan, l)
+                        ? "Layanan ini dihapus dari sidebar. Profil login \""
+                                + l.labelProfil() + "\" masih dipakai layanan lain, "
+                                + "jadi data loginnya tidak ikut dihapus."
+                        : "Layanan ini dihapus dari sidebar beserta data loginnya "
+                                + "(cookie dan storage profilnya). "
+                                + "Tindakan ini tidak bisa dibatalkan.")
                 .setPositiveButton("Hapus", (dialog, which) -> {
                     Panel panel = panelHidup.get(l.id);
                     if (panel != null) {
@@ -1172,7 +1320,10 @@ public class MainActivity extends Activity {
                     layanan.remove(l);
                     Layanan.save(this, layanan);
                     boolean profilTerhapus = true;
-                    if (profilTerpisahDidukung()) {
+                    if (Layanan.profilMasihDipakai(layanan, l)) {
+                        // Profil bersama masih dipakai layanan lain: jangan dihapus.
+                        profilTerhapus = true;
+                    } else if (profilTerpisahDidukung()) {
                         try {
                             profilTerhapus = ProfileStore.getInstance()
                                     .deleteProfile(l.profileName());
@@ -1183,9 +1334,14 @@ public class MainActivity extends Activity {
                     gambarSidebar();
                     gambarDashboard();
                     Toast.makeText(this,
-                            profilTerhapus
-                                    ? "Layanan \"" + l.nama + "\" dan data loginnya dihapus"
-                                    : "Layanan dihapus, tetapi data profilnya belum terhapus",
+                            !profilTerhapus
+                                    ? "Layanan dihapus, tetapi data profilnya belum terhapus"
+                                    : Layanan.profilMasihDipakai(layanan, l)
+                                            ? "Layanan \"" + l.nama + "\" dihapus; profil \""
+                                                    + l.labelProfil()
+                                                    + "\" tetap ada untuk layanan lain"
+                                            : "Layanan \"" + l.nama
+                                                    + "\" dan data loginnya dihapus",
                             Toast.LENGTH_LONG).show();
                 })
                 .setNegativeButton("Batal", null)
@@ -1252,7 +1408,9 @@ public class MainActivity extends Activity {
             nama.setSingleLine(true);
             nama.setEllipsize(android.text.TextUtils.TruncateAt.END);
             TextView sub = Ui.text(this,
-                    Layanan.normalisasiKategori(l.kategori) + " • " + UrlUtil.hostOf(l.url),
+                    Layanan.normalisasiKategori(l.kategori) + " • " + UrlUtil.hostOf(l.url)
+                            + (l.pakaiProfilSendiri() ? ""
+                                    : " • profil " + l.labelProfil()),
                     11, Ui.MUTED, false);
             sub.setSingleLine(true);
             sub.setEllipsize(android.text.TextUtils.TruncateAt.END);

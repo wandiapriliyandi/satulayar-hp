@@ -1,4 +1,4 @@
-# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.6.1 JADI + REPO GITHUB
+# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.7.0 JADI + REPO GITHUB
 
 - Dibuat: 16 Des 2026 malam WIB, atas perintah Wandi via WhatsApp:
   "Buatkan SatuLayar versi HP (APK)". Tambahan malam yang sama: VPN khusus
@@ -28,6 +28,9 @@
   21.40 WIB "harusnya sort by name" (screenshot dashboard) → v1.6.1:
   daftar layanan urut nama A-Z alami di dashboard dan di dalam tiap
   kategori sidebar; urutan kategori tidak berubah.
+  22.22 WIB "ad mslah. login google. jd tiap page harus login" → v1.7.0:
+  profil login bersama per kelompok akun (a91/a92/a93), cukup login
+  sekali per kelompok; default tetap profil sendiri (migrasi aman).
 - Konsep sama dengan desktop (~/workspace/sodium-rebrand/STATUS.md):
   **hub layanan dalam satu jendela, BUKAN browser bebas** (keputusan Wandi
   10 Des 2026: browsing bebas dibatalkan). Tidak ada address bar/tab bebas.
@@ -39,13 +42,13 @@
 
 ## Hasil
 
-- APK terbaru: `SatuLayarHP-v1.6.1.apk` di folder ini (menimpa v1.6.0)
-  - Ukuran: **2.943.238 byte** (±2,8 MB — mesin WireGuard native
+- APK terbaru: `SatuLayarHP-v1.7.0.apk` di folder ini (menimpa v1.6.1)
+  - Ukuran: **2.947.334 byte** (±2,8 MB — mesin WireGuard native
     arm64-v8a + armeabi-v7a; v1.0.0 tanpa VPN hanya 96.086 byte)
-  - SHA256: `dd4a6a20f5a769c7990eb5ff150a28f01a88a3648c468682c263d8dd7b1baedc`
-  - Paket: `id.satulayar.hp`, versionCode 11, versionName 1.6.1
-  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.6.1
-  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.6.1.apk
+  - SHA256: `3193b1a1488d8b67a0455dac58627e7444648419fe16d3dc9f09cd34b407104f`
+  - Paket: `id.satulayar.hp`, versionCode 12, versionName 1.7.0
+  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.7.0
+  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.0.apk
     (blob SHA di repo identik dengan berkas lokal; unggah aset rilis via
     uploads.github.com ditolak 401 karena host itu tidak terdaftar di
     kredensial GitHub Muse, jadi APK ditaruh di folder rilis/ repo)
@@ -219,7 +222,7 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
   versi 1.0.0, sdk 24/34, izin sesuai manifest.
 - `zipalign -c` lulus.
 - Audit kelas hilang (`tools/audit_kelas.py`, diadaptasi dari audit UnduhKu):
-  v1.6.1 **LULUS** — dirujuk 584, terdefinisi 314, hilang bukan-framework 0
+  v1.7.0 **LULUS** — dirujuk 591, terdefinisi 321, hilang bukan-framework 0
   (termasuk kelas wajib VpnManager/GoBackend/VpnService/Config).
   Pada v1.0.0 audit sempat menemukan 1 kelas hilang sungguhan
   (ObjectsCompat dirujuk Pair); diperbaiki lalu build ulang dan lulus.
@@ -227,12 +230,13 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
   buatan): **10/10 lulus** — parse .conf, endpoint terbaca, config asal yang
   menyebut aplikasi lain dipaksa menjadi hanya id.satulayar.hp, alamat/DNS
   dipertahankan, config rusak ditolak.
-- Uji logika kategori di JVM (`tools/UjiKategori.java`): **37/37 lulus** —
+- Uji logika kategori di JVM (`tools/UjiKategori.java`): **50/50 lulus** —
   tebakan kategori migrasi, normalisasi, urutan/dedupe daftar kategori,
   pencarian + filter, logika buka/tutup termasuk paksa-buka saat mencari,
   pemilihan URL terakhir, default tetap aktif mati, dan urut nama alami
-  dari daftar screenshot dashboard Wandi.
-- Isi APK v1.6.1: classes.dex + libwg-go/libwg/libwg-quick untuk
+  dari daftar screenshot dashboard Wandi, dan pemetaan profil bersama
+  a91/a92/a93 + hapus aman.
+- Isi APK v1.7.0: classes.dex + libwg-go/libwg/libwg-quick untuk
   arm64-v8a dan armeabi-v7a; string addAllowedApplication,
   includeApplication, teks UI VPN, dan setProfile ada di dex.
 - Uji logika URL di JVM (`tools/UjiUrl.java`): **21 lulus, 0 gagal**
@@ -242,6 +246,27 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
   terhubung ke VM). Semua perilaku runtime di atas adalah dari kode +
   dokumentasi API, bukan dari uji perangkat.
 
+
+
+## Profil login bersama (v1.7.0)
+
+- Masalah: profil terpisah per layanan membuat login Google diulang di
+  tiap layanan walau akunnya sama (kelompok a91/a92/a93 Wandi).
+- Form tambah/ubah layanan punya pilihan "Profil login": Sendiri
+  (default, seperti semula), profil bersama yang sudah ada, Ikuti profil
+  <layanan lain> (login yang sudah ada di layanan itu ikut dipakai), atau
+  Buat profil bersama baru bernama (mis. a91).
+- Layanan berprofil sama berbagi cookie/storage/sesi; profil berbeda
+  terisolasi penuh. Label profil tampil di dashboard dan sidebar.
+- Mengganti profil memberi peringatan sesi ikut berganti; panel lama
+  dihancurkan dan URL terakhir dikosongkan.
+- Menghapus layanan tidak menghapus profil yang masih dipakai layanan
+  lain. Migrasi: data lama tetap profil sendiri, tidak tercampur.
+- Cookie diaudit: CookieManager per profil (Profile.getCookieManager),
+  cookie pihak ketiga diizinkan, DOM storage nyala, flush saat halaman
+  selesai dimuat, saat pindah layanan, dan saat aplikasi di-pause;
+  penanda "; wv" dibuang dari user-agent. Penyebab login berulang yang
+  ditemukan murni profil terpisah per layanan.
 
 ## Pembaruan aplikasi + cara menerbitkan versi berikutnya (v1.6.0)
 

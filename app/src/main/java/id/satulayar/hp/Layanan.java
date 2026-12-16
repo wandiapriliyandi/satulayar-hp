@@ -15,9 +15,12 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Satu layanan web di hub. Tiap layanan punya id tetap; nama profil WebView
- * diturunkan dari id itu, sehingga cookie/storage-nya terpisah dari layanan
- * lain dan tetap sama walau nama/URL layanan diubah.
+ * Satu layanan web di hub. Tiap layanan punya id tetap. Secara default
+ * profil WebView-nya sendiri (diturunkan dari id), sehingga cookie/storage
+ * terpisah dari layanan lain. Pengguna bisa memilih profil login bersama:
+ * layanan-layanan dengan profil yang sama berbagi satu sesi login, mis.
+ * Gmail a91 + Muse a91 cukup login Google sekali, sedangkan kelompok
+ * a92/a93 tetap terisolasi penuh.
  */
 public final class Layanan {
 
@@ -40,6 +43,15 @@ public final class Layanan {
      * cepat kembali tetapi makan RAM. Pilihan pengguna per layanan.
      */
     public boolean tetapAktif;
+    /**
+     * Kunci profil login bersama; kosong = profil sendiri seperti semula.
+     * Isi bisa "bersama_<nama>" (profil bernama buatan pengguna) atau
+     * "svc_<id layanan lain>" (mengikuti profil layanan itu, loginnya
+     * yang sudah ada ikut dipakai).
+     */
+    public String profil;
+    /** Nama tampilan profil bersama, mis. "a91" atau "Gmail a91". */
+    public String profilLabel;
 
     public Layanan(String id, String nama, String url, boolean desktop, String kategori) {
         this.id = id;
@@ -49,6 +61,8 @@ public final class Layanan {
         this.kategori = normalisasiKategori(kategori);
         this.urlTerakhir = "";
         this.tetapAktif = false;
+        this.profil = "";
+        this.profilLabel = "";
     }
 
     public static Layanan baru(String nama, String url, boolean desktop, String kategori) {
@@ -210,12 +224,82 @@ public final class Layanan {
         String k = kataCari.trim().toLowerCase(Locale.ROOT);
         return nama.toLowerCase(Locale.ROOT).contains(k)
                 || UrlUtil.hostOf(url).toLowerCase(Locale.ROOT).contains(k)
-                || normalisasiKategori(kategori).toLowerCase(Locale.ROOT).contains(k);
+                || normalisasiKategori(kategori).toLowerCase(Locale.ROOT).contains(k)
+                || labelProfil().toLowerCase(Locale.ROOT).contains(k);
     }
 
-    /** Nama profil WebView: hanya huruf/angka/garis bawah, unik per layanan. */
-    public String profileName() {
+    /** Kunci profil sendiri layanan ini, diturunkan dari id tetapnya. */
+    public String profilSendiri() {
         return "svc_" + id.replace("-", "");
+    }
+
+    /** Sedang memakai profil sendiri (bukan profil bersama)? */
+    public boolean pakaiProfilSendiri() {
+        return profil == null || profil.trim().isEmpty();
+    }
+
+    /**
+     * Nama profil WebView yang benar-benar dipakai: profil bersama pilihan
+     * pengguna bila ada, selain itu profil sendiri. Hanya huruf/angka/
+     * garis bawah.
+     */
+    public String profileName() {
+        return pakaiProfilSendiri() ? profilSendiri() : profil.trim();
+    }
+
+    /** Nama tampilan profil: "Sendiri" atau label profil bersama. */
+    public String labelProfil() {
+        if (pakaiProfilSendiri()) {
+            return "Sendiri";
+        }
+        return profilLabel == null || profilLabel.trim().isEmpty()
+                ? profil.trim() : profilLabel.trim();
+    }
+
+    /** Kunci profil bersama dari nama buatan pengguna, mis. "a91" -> "bersama_a91". */
+    public static String kunciProfilBersama(String nama) {
+        if (nama == null) {
+            return "";
+        }
+        String bersih = nama.trim().toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
+        return bersih.isEmpty() ? "" : "bersama_" + bersih;
+    }
+
+    /**
+     * Profil bersama yang sudah dipakai layanan lain: kunci -> label,
+     * urut label A-Z alami. Untuk pilihan di form tambah/ubah.
+     */
+    public static Map<String, String> daftarProfilBersama(List<Layanan> list, String kecualiId) {
+        Map<String, String> unik = new LinkedHashMap<>();
+        for (Layanan l : list) {
+            if (l.id.equals(kecualiId) || l.pakaiProfilSendiri()) {
+                continue;
+            }
+            unik.putIfAbsent(l.profileName(), l.labelProfil());
+        }
+        List<Map.Entry<String, String>> entri = new ArrayList<>(unik.entrySet());
+        entri.sort((a, b) -> bandingNama(a.getValue(), b.getValue()));
+        Map<String, String> hasil = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : entri) {
+            hasil.put(e.getKey(), e.getValue());
+        }
+        return hasil;
+    }
+
+    /**
+     * Profil efektif layanan ini masih dipakai layanan lain di daftar?
+     * Dipakai sebelum menghapus profil: menghapus satu layanan tidak boleh
+     * menghapus profil bersama (atau profil sendiri yang diikuti layanan
+     * lain) yang masih dipakai.
+     */
+    public static boolean profilMasihDipakai(List<Layanan> sisa, Layanan l) {
+        for (Layanan lain : sisa) {
+            if (!lain.id.equals(l.id) && lain.profileName().equals(l.profileName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---- Penyimpanan (SharedPreferences + JSON) ----
@@ -255,6 +339,10 @@ public final class Layanan {
                 l.urlTerakhir = o.optString("urlTerakhir", "");
                 // Data lama belum punya pilihan ini: default tidak aktif (ringan).
                 l.tetapAktif = o.optBoolean("tetapAktif", false);
+                // Data lama belum punya profil bersama: tetap profil
+                // sendiri seperti semula, tidak ada yang tercampur.
+                l.profil = o.optString("profil", "");
+                l.profilLabel = o.optString("profilLabel", "");
                 out.add(l);
             }
         } catch (Exception e) {
@@ -276,6 +364,8 @@ public final class Layanan {
                 o.put("kategori", normalisasiKategori(l.kategori));
                 o.put("urlTerakhir", l.urlTerakhir == null ? "" : l.urlTerakhir);
                 o.put("tetapAktif", l.tetapAktif);
+                o.put("profil", l.profil == null ? "" : l.profil);
+                o.put("profilLabel", l.profilLabel == null ? "" : l.profilLabel);
                 arr.put(o);
             }
         } catch (Exception ignored) {

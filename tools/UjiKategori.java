@@ -104,6 +104,47 @@ public class UjiKategori {
                 || Layanan.bandingNama("muse", "Muse") == 0, "beda huruf stabil");
         cek(daftarAcak.get(0).nama.equals("Muse a91"), "daftar asal tidak diubah");
 
+        // Profil login bersama: kelompok a91/a92/a93
+        Layanan gmail91 = Layanan.baru("Gmail a91", "https://mail.google.com", false, "Email");
+        Layanan claude91 = Layanan.baru("Muse a91", "https://muse.ai", false, "AI");
+        Layanan gmail92 = Layanan.baru("Gmail a92", "https://mail.google.com", false, "Email");
+        cek(gmail91.pakaiProfilSendiri() && claude91.pakaiProfilSendiri(),
+                "default profil sendiri (migrasi aman)");
+        cek(!gmail91.profileName().equals(claude91.profileName()),
+                "profil sendiri berbeda per layanan");
+        cek(gmail91.labelProfil().equals("Sendiri"), "label sendiri");
+        // Muse a91 mengikuti profil Gmail a91: login yang ada ikut dipakai
+        claude91.profil = gmail91.profilSendiri();
+        claude91.profilLabel = gmail91.nama;
+        cek(claude91.profileName().equals(gmail91.profileName()),
+                "ikuti profil layanan lain berbagi sesi");
+        cek(!claude91.profileName().equals(gmail92.profileName()),
+                "kelompok a92 tetap terisolasi");
+        java.util.List<Layanan> semua = java.util.Arrays.asList(gmail91, claude91, gmail92);
+        cek(Layanan.profilMasihDipakai(semua, gmail91),
+                "profil Gmail a91 masih dipakai Muse a91");
+        cek(!Layanan.profilMasihDipakai(semua, gmail92),
+                "profil sendiri tak dipakai lain boleh dihapus");
+        // Profil bernama baru
+        cek(Layanan.kunciProfilBersama("a91").equals("bersama_a91"), "kunci a91");
+        cek(Layanan.kunciProfilBersama(" Akun 91 ").equals("bersama_akun_91"),
+                "kunci dibersihkan");
+        cek(Layanan.kunciProfilBersama("  ").isEmpty(), "nama kosong ditolak");
+        Layanan yt = Layanan.baru("YouTube", "https://www.youtube.com", false, "Video");
+        yt.profil = Layanan.kunciProfilBersama("a91");
+        yt.profilLabel = "a91";
+        Layanan gmail91b = Layanan.baru("Gmail a91", "https://mail.google.com", false, "Email");
+        gmail91b.profil = Layanan.kunciProfilBersama("A91");
+        gmail91b.profilLabel = "a91";
+        cek(yt.profileName().equals(gmail91b.profileName()),
+                "profil bernama sama (beda huruf) berbagi sesi");
+        java.util.Map<String, String> daftar = Layanan.daftarProfilBersama(
+                java.util.Arrays.asList(gmail91, claude91, yt, gmail92), gmail92.id);
+        cek(daftar.size() == 2 && daftar.containsValue("a91")
+                        && daftar.containsValue("Gmail a91"),
+                "daftar profil bersama: " + daftar);
+        cek(yt.cocok("a91", null), "pencarian menemukan label profil");
+
         System.out.println("UjiKategori: " + lulus + " lulus, " + gagal + " gagal");
         if (gagal > 0) {
             System.exit(1);
