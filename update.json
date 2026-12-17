@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "1.7.1",
-  "apkUrl": "https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.1.apk",
-  "catatan": "Unduh foto/video/berkas dari layanan kini bekerja di dalam aplikasi (termasuk yang butuh login dan blob), tersimpan ke folder Download. Tekan lama foto/video untuk mengunduh. Unduh pembaruan lebih tahan putus dan terverifikasi."
+  "versionCode": 14,
+  "versionName": "1.7.2",
+  "apkUrl": "https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.2.apk",
+  "catatan": "Unduh video/foto dari halaman (mis. Muse) tidak lagi gagal Failed to fetch: blob yang dicabut halaman tetap terbaca, satu aksi hanya satu unduhan, pesan berhasil/gagal tidak lagi bertentangan."
 }

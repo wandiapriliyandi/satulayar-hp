@@ -834,6 +834,8 @@ public class MainActivity extends Activity {
         // Dulu dilempar ke browser luar: cookie tidak ikut dan URL blob:
         // tidak bisa dibuka di sana, jadi unduh foto/video selalu gagal.
         panel.jembatanUnduh = new Unduhan.Jembatan(this);
+        panel.jembatanUnduh.pasang((url, cd, mime) -> tanganiUnduhan(panel, url,
+                panel.webView.getSettings().getUserAgentString(), cd, mime));
         panel.webView.addJavascriptInterface(panel.jembatanUnduh, "SatuLayarUnduh");
         panel.webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, len) ->
                 tanganiUnduhan(panel, url, userAgent, contentDisposition, mimeType));
@@ -2157,6 +2159,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+            view.evaluateJavascript(Unduhan.skripPenjagaBlob(), null);
             panel.errorView.setVisibility(View.GONE);
             if (panel == panelAktif) {
                 progres.setVisibility(View.VISIBLE);
@@ -2168,6 +2171,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            view.evaluateJavascript(Unduhan.skripPenjagaBlob(), null);
             if (panel == panelAktif) {
                 progres.setVisibility(View.GONE);
                 if (url != null) {

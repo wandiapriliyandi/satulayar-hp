@@ -1,4 +1,4 @@
-# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.7.1 JADI + REPO GITHUB
+# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.7.2 JADI + REPO GITHUB
 
 - Dibuat: 16 Des 2026 malam WIB, atas perintah Wandi via WhatsApp:
   "Buatkan SatuLayar versi HP (APK)". Tambahan malam yang sama: VPN khusus
@@ -46,13 +46,13 @@
 
 ## Hasil
 
-- APK terbaru: `SatuLayarHP-v1.7.1.apk` di folder ini (menimpa v1.7.0)
+- APK terbaru: `SatuLayarHP-v1.7.2.apk` di folder ini (menimpa v1.7.1)
   - Ukuran: **2.959.622 byte** (±2,8 MB — mesin WireGuard native
     arm64-v8a + armeabi-v7a; v1.0.0 tanpa VPN hanya 96.086 byte)
-  - SHA256: `c97669cc5aedba39b1b74d1762e62c0cd91cad54ff42821494ad728240c67611`
-  - Paket: `id.satulayar.hp`, versionCode 13, versionName 1.7.1
-  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.7.1
-  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.1.apk
+  - SHA256: `fa1034480738732bfaaa227f9fffce64f49077955fb8c4c3806407d332106f42`
+  - Paket: `id.satulayar.hp`, versionCode 14, versionName 1.7.2
+  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.7.2
+  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.2.apk
     (blob SHA di repo identik dengan berkas lokal; unggah aset rilis via
     uploads.github.com ditolak 401 karena host itu tidak terdaftar di
     kredensial GitHub Muse, jadi APK ditaruh di folder rilis/ repo)
@@ -328,8 +328,33 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
   sebelum pemasang dibuka.
 - Bukti mesin: build v1.7.1 lulus, audit kelas lulus (0 hilang), tanda
   tangan sama persis dengan v1.7.0 (update menimpa, data tidak hilang),
-  string unduhan + profil + VPN ada di dex. Belum diuji di HP Wandi:
-  unduh foto/video asli dari layanannya adalah bukti akhirnya.
+  string unduhan + profil + VPN ada di dex.
+
+## Unduhan blob dicabut halaman (v1.7.2)
+
+- Laporan Wandi 17 Des 15.57 WIB (screenshot Muse a94, video): di atas
+  "Media disimpan", di bawah toast SatuLayar "Gagal mengunduh: Failed to
+  fetch" — atas bawah beda. "Media disimpan" adalah pesan halaman Muse
+  sendiri, bukan bukti berkas tersimpan; toast SatuLayar tidak pernah
+  memakai kalimat itu.
+- Penyebab: halaman membuat blob, mengklik tautan unduh, menampilkan
+  "Media disimpan", lalu langsung revokeObjectURL. Fetch blob sesudah
+  dicabut selalu gagal, jadi berkas sebenarnya belum tersimpan. Dibuktikan
+  simulasi Node: fetch sesudah revoke gagal, persis gejala di screenshot.
+- Perbaikan: penjaga blob dipasang di tiap halaman layanan (termasuk
+  iframe se-origin): objek Blob ditahan di registry halaman ±3 menit
+  sesudah URL-nya dicabut, jadi tetap terbaca walau fetch URL-nya mati.
+  Klik unduh blob/data tepercaya ditangkap penjaga dan diteruskan sekali
+  ke jembatan (DownloadListener tidak ikut terpicu). Bila blob tetap tidak
+  terbaca, cadangan membaca media sejenis yang sedang tampil di halaman;
+  src http-nya diunduh Java dengan cookie profil.
+- Satu aksi = satu unduhan: pemicu URL sama dalam 3 detik diabaikan, dan
+  pesan gagal jalur kembar ditekan bila media yang sama baru berhasil
+  disimpan. Pesan ke pengguna satu dan jujur.
+- Bukti mesin: build v1.7.2 lulus, audit kelas 0 hilang, sintaks kedua
+  skrip JS lolos node --check, simulasi penjaga di Node lulus (blob
+  dicabut tetap terbaca isinya), tanda tangan sama dengan versi
+  sebelumnya. Bukti akhir tetap unduh video Muse di HP Wandi.
 
 ## Batasan jujur fase 1
 

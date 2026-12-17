@@ -66,6 +66,38 @@ public final class Unduhan {
     private static final String KANAL = "unduhan";
     private static final long MAKS_BLOB = 2_000_000_000L;
     private static final AtomicInteger ID_NOTIF = new AtomicInteger(7000);
+    // Satu aksi unduh bisa memicu dua jalur (klik halaman + DownloadListener,
+    // tekan lama + tombol halaman). Pemicu URL yang sama dalam 3 detik
+    // dianggap satu unduhan; kegagalan jalur kembar tidak ditampilkan bila
+    // media yang sama baru saja berhasil disimpan.
+    private static final Map<String, Long> PEMICU_TERAKHIR = new ConcurrentHashMap<>();
+    private static final Map<String, Long> BERHASIL_TERAKHIR = new ConcurrentHashMap<>();
+
+    private static String kunci(String url) {
+        return url.startsWith("data:")
+                ? "data:" + url.length() + ":" + url.hashCode() : url;
+    }
+
+    private static void catatBerhasil(String kunci) {
+        if (kunci != null) {
+            BERHASIL_TERAKHIR.put(kunci, System.currentTimeMillis());
+        }
+    }
+
+    private static boolean baruBerhasil(String kunci) {
+        Long t = kunci == null ? null : BERHASIL_TERAKHIR.get(kunci);
+        return t != null && System.currentTimeMillis() - t < 20000;
+    }
+
+    /** Laporkan gagal, kecuali media yang sama baru berhasil lewat jalur lain. */
+    private static void laporkanGagal(Activity act, int idNotif, String nama,
+                                      String sebab, String kunci) {
+        if (baruBerhasil(kunci)) {
+            return;
+        }
+        notifGagal(act, idNotif, nama, sebab);
+        toast(act, "Gagal mengunduh: " + sebab);
+    }
 
     private Unduhan() {
     }
@@ -81,18 +113,24 @@ public final class Unduhan {
             toast(act, "Tautan unduhan kosong");
             return;
         }
+        final String kunci = kunci(url);
+        long sekarang = System.currentTimeMillis();
+        Long pemicuLalu = PEMICU_TERAKHIR.put(kunci, sekarang);
+        if (pemicuLalu != null && sekarang - pemicuLalu < 3000) {
+            return; // pemicu ganda untuk unduhan yang sama
+        }
         mintaIzinNotifikasi(act);
         final Runnable kerja = () -> {
             String lower = url.toLowerCase(Locale.US);
             if (lower.startsWith("blob:")) {
-                unduhBlob(act, web, jembatan, url, contentDisposition, mime);
+                unduhBlob(act, web, jembatan, url, contentDisposition, mime, kunci);
             } else if (lower.startsWith("data:")) {
-                unduhData(act, url, contentDisposition, mime);
+                unduhData(act, url, contentDisposition, mime, kunci);
             } else if (UrlUtil.isHttp(url)) {
                 String ua = userAgent != null && !userAgent.isEmpty()
                         ? userAgent : web.getSettings().getUserAgentString();
                 unduhHttp(act, cookieManager, url, ua, contentDisposition, mime,
-                        web.getUrl());
+                        web.getUrl(), kunci);
             } else {
                 toast(act, "Jenis tautan ini tidak bisa diunduh di SatuLayar: "
                         + url.substring(0, Math.min(40, url.length())));
@@ -121,7 +159,7 @@ public final class Unduhan {
     private static void unduhHttp(final Activity act, final CookieManager cookieManager,
                                   final String urlAwal, final String userAgent,
                                   final String cdListener, final String mimeListener,
-                                  final String referer) {
+                                  final String referer, final String kunci) {
         new Thread(() -> {
             int idNotif = ID_NOTIF.incrementAndGet();
             Tujuan tujuan = null;
@@ -211,6 +249,7 @@ public final class Unduhan {
                 }
                 Uri uri = tujuan.selesai(act);
                 tujuan = null;
+                catatBerhasil(kunci);
                 notifSelesai(act, idNotif, nama, uri, mime);
                 toast(act, "Tersimpan di Download: " + nama);
             } catch (Exception e) {
@@ -218,8 +257,7 @@ public final class Unduhan {
                     tujuan.batal(act);
                 }
                 String sebab = e.getMessage() == null ? e.toString() : e.getMessage();
-                notifGagal(act, idNotif, nama, sebab);
-                toast(act, "Gagal mengunduh: " + sebab);
+                laporkanGagal(act, idNotif, nama, sebab, kunci);
             }
         }, "unduh-layanan").start();
     }
@@ -227,7 +265,8 @@ public final class Unduhan {
     // ---- data: ----
 
     private static void unduhData(final Activity act, final String url,
-                                  final String cd, final String mimeListener) {
+                                  final String cd, final String mimeListener,
+                                  final String kunci) {
         new Thread(() -> {
             int idNotif = ID_NOTIF.incrementAndGet();
             Tujuan tujuan = null;
@@ -257,6 +296,7 @@ public final class Unduhan {
                 tujuan.out.write(data);
                 Uri uri = tujuan.selesai(act);
                 tujuan = null;
+                catatBerhasil(kunci);
                 notifSelesai(act, idNotif, nama, uri, mime);
                 toast(act, "Tersimpan di Download: " + nama);
             } catch (Exception e) {
@@ -264,65 +304,180 @@ public final class Unduhan {
                     tujuan.batal(act);
                 }
                 String sebab = e.getMessage() == null ? e.toString() : e.getMessage();
-                notifGagal(act, idNotif, nama, sebab);
-                toast(act, "Gagal mengunduh: " + sebab);
+                laporkanGagal(act, idNotif, nama, sebab, kunci);
             }
         }, "unduh-data").start();
     }
 
     // ---- blob: (dibaca di dalam halaman) ----
 
+    /**
+     * Penjaga blob yang dipasang di tiap halaman layanan. Banyak halaman
+     * (termasuk Muse) membuat blob, mengklik tautan unduh, lalu langsung
+     * revokeObjectURL — fetch(blob:) sesudah itu pasti "Failed to fetch"
+     * walau halaman sudah bilang "Media disimpan". Penjaga ini menahan
+     * objek Blob-nya sendiri (bukan URL-nya) beberapa menit sesudah dicabut,
+     * dan menangkap klik unduh blob/data yang tepercaya supaya satu aksi
+     * hanya memicu satu unduhan lewat jembatan.
+     */
+    public static String skripPenjagaBlob() {
+        return "(function(){try{"
+                + "function pasang(w){try{"
+                + "if(!w||w.__slPenjaga)return;w.__slPenjaga=1;w.__slBlob=new Map();"
+                + "var buat=w.URL.createObjectURL.bind(w.URL);"
+                + "var cabut=w.URL.revokeObjectURL.bind(w.URL);"
+                + "w.URL.createObjectURL=function(o){var u=buat(o);try{"
+                + "if(o instanceof w.Blob){w.__slBlob.set(u,o);"
+                + "if(w.__slBlob.size>50){w.__slBlob.delete(w.__slBlob.keys().next().value);}}"
+                + "}catch(e){}return u;};"
+                + "w.URL.revokeObjectURL=function(u){try{"
+                + "setTimeout(function(){w.__slBlob.delete(u);},180000);"
+                + "}catch(e){}return cabut(u);};"
+                + "w.document.addEventListener('click',function(e){try{"
+                + "if(!e.isTrusted)return;"
+                + "var a=e.target&&e.target.closest?e.target.closest('a[download]'):null;"
+                + "if(!a)return;var href=a.href||'';"
+                + "if(href.indexOf('blob:')===0||href.indexOf('data:')===0){"
+                + "e.preventDefault();e.stopPropagation();"
+                + "SatuLayarUnduh.dariKlik(href,a.getAttribute('download')||'');}"
+                + "}catch(err){}},true);"
+                + "}catch(e){}}"
+                + "pasang(window);"
+                + "setInterval(function(){try{"
+                + "var f=document.querySelectorAll('iframe');"
+                + "for(var i=0;i<f.length;i++){try{pasang(f[i].contentWindow);}catch(e){}}"
+                + "}catch(e){}},2000);"
+                + "}catch(e){}})();";
+    }
+
     private static void unduhBlob(final Activity act, final WebView web,
                                   final Jembatan jembatan, final String url,
-                                  final String cd, final String mimeListener) {
+                                  final String cd, final String mimeListener,
+                                  final String kunci) {
         if (jembatan == null) {
             toast(act, "Unduhan blob tidak tersedia di layanan ini");
             return;
         }
         final String token = UUID.randomUUID().toString();
-        jembatan.daftar(token, cd, mimeListener);
-        String skrip = "(async()=>{try{"
-                + "const r=await fetch(" + JSONObject.quote(url) + ");"
-                + "const b=await r.blob();"
-                + "if(!SatuLayarUnduh.mulai(" + JSONObject.quote(token)
-                + ",b.type||'',b.size))return;"
+        jembatan.daftar(token, cd, mimeListener, kunci);
+        String petunjuk = "";
+        String mimeBersih = NamaBerkas.mimeBersih(mimeListener);
+        if (mimeBersih != null && mimeBersih.startsWith("video/")) {
+            petunjuk = "VIDEO";
+        } else if (mimeBersih != null && mimeBersih.startsWith("image/")) {
+            petunjuk = "IMG";
+        }
+        // Urutan baca: Blob yang ditahan penjaga (tahan revoke) > fetch URL >
+        // media sejenis yang sedang tampil di halaman (src http dialihkan ke
+        // unduhan Java bercookie, src blob dibaca langsung).
+        String skrip = "(async()=>{"
+                + "const TOKEN=" + JSONObject.quote(token) + ";"
+                + "const URLB=" + JSONObject.quote(url) + ";"
+                + "const PETUNJUK=" + JSONObject.quote(petunjuk) + ";"
+                + "async function ambilBlob(u){"
+                + "try{if(window.__slBlob&&window.__slBlob.has(u))"
+                + "return window.__slBlob.get(u);}catch(e){}"
+                + "try{var f=document.querySelectorAll('iframe');"
+                + "for(var i=0;i<f.length;i++){try{var w=f[i].contentWindow;"
+                + "if(w&&w.__slBlob&&w.__slBlob.has(u))return w.__slBlob.get(u);"
+                + "}catch(e){}}}catch(e){}"
+                + "const r=await fetch(u);return await r.blob();}"
+                + "async function kirim(b){"
+                + "if(!SatuLayarUnduh.mulai(TOKEN,b.type||'',b.size))return;"
                 + "const CH=196608;"
                 + "for(let i=0;i<b.size;i+=CH){"
                 + "const buf=await b.slice(i,i+CH).arrayBuffer();"
                 + "const bytes=new Uint8Array(buf);let bin='';"
                 + "for(let j=0;j<bytes.length;j+=32768){"
                 + "bin+=String.fromCharCode.apply(null,bytes.subarray(j,j+32768));}"
-                + "if(!SatuLayarUnduh.potongan(" + JSONObject.quote(token)
-                + ",btoa(bin)))return;}"
-                + "SatuLayarUnduh.selesai(" + JSONObject.quote(token) + ");"
-                + "}catch(e){try{SatuLayarUnduh.gagal(" + JSONObject.quote(token)
-                + ",String((e&&e.message)||e));}catch(_){}}})();";
+                + "if(!SatuLayarUnduh.potongan(TOKEN,btoa(bin)))return;}"
+                + "SatuLayarUnduh.selesai(TOKEN);}"
+                + "try{await kirim(await ambilBlob(URLB));}"
+                + "catch(e){"
+                + "try{"
+                + "let kandidat=[];"
+                + "function kumpul(doc){try{"
+                + "doc.querySelectorAll('video,img').forEach(function(el){"
+                + "if(PETUNJUK&&el.tagName!==PETUNJUK)return;"
+                + "var src=el.currentSrc||el.src||'';"
+                + "if(src&&src!==URLB){var r=el.getBoundingClientRect();"
+                + "kandidat.push({s:src,luas:r.width*r.height,"
+                + "video:el.tagName==='VIDEO'});}});"
+                + "}catch(err){}}"
+                + "kumpul(document);"
+                + "document.querySelectorAll('iframe').forEach(function(f){"
+                + "try{kumpul(f.contentDocument);}catch(err){}});"
+                + "kandidat.sort(function(a,b){"
+                + "return (b.video-a.video)||(b.luas-a.luas);});"
+                + "if(kandidat.length){var src=kandidat[0].s;"
+                + "if(src.indexOf('http')===0){SatuLayarUnduh.alih(TOKEN,src);return;}"
+                + "await kirim(await ambilBlob(src));return;}"
+                + "}catch(e2){}"
+                + "try{SatuLayarUnduh.gagal(TOKEN,"
+                + "'berkas di halaman sudah dicabut/kedaluwarsa sebelum sempat "
+                + "dibaca, coba tekan unduh lagi');}catch(_){}"
+                + "}finally{try{if(window.__slBlob)window.__slBlob.delete(URLB);"
+                + "}catch(e){}}"
+                + "})();";
         act.runOnUiThread(() -> web.evaluateJavascript(skrip, null));
-        // Bila halaman tidak pernah menjawab (blob sudah kedaluwarsa dsb.),
-        // jangan diam: laporkan gagal dan buang tokennya.
+        // Bila halaman tidak pernah menjawab, jangan diam.
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            if (jembatan.buangBilaBelumMulai(token)) {
+            if (jembatan.buangBilaBelumMulai(token) && !baruBerhasil(kunci)) {
                 toast(act, "Gagal mengunduh: berkas di halaman tidak terbaca "
-                        + "(mungkin sudah kedaluwarsa, coba buka lagi fotonya)");
+                        + "(mungkin sudah kedaluwarsa, coba tekan unduh lagi)");
             }
         }, 60000);
     }
 
     /** Jembatan JS per panel; hanya menerima token yang didaftarkan Java. */
     public static final class Jembatan {
+
+        /** Meneruskan unduhan dari klik halaman / pengalihan blob ke Activity. */
+        public interface Penangan {
+            void tangani(String url, String contentDisposition, String mime);
+        }
+
         private final Activity act;
         private final Map<String, TugasBlob> tugas = new ConcurrentHashMap<>();
+        private Penangan penangan;
 
         public Jembatan(Activity act) {
             this.act = act;
         }
 
-        void daftar(String token, String cd, String mimeListener) {
+        public void pasang(Penangan penangan) {
+            this.penangan = penangan;
+        }
+
+        void daftar(String token, String cd, String mimeListener, String kunci) {
             TugasBlob t = new TugasBlob();
             t.cd = cd;
             t.mimeListener = mimeListener;
+            t.kunci = kunci;
             t.idNotif = ID_NOTIF.incrementAndGet();
             tugas.put(token, t);
+        }
+
+        /** Klik unduh blob/data tepercaya yang ditangkap penjaga halaman. */
+        @JavascriptInterface
+        public void dariKlik(String href, String nama) {
+            if (penangan == null || href == null) {
+                return;
+            }
+            String cd = nama == null || nama.isEmpty() ? null
+                    : "attachment; filename=\"" + nama.replace("\"", "") + "\"";
+            act.runOnUiThread(() -> penangan.tangani(href, cd, null));
+        }
+
+        /** Blob mati, tapi media yang sama punya src http: unduh lewat Java. */
+        @JavascriptInterface
+        public void alih(String token, String urlHttp) {
+            TugasBlob t = tugas.remove(token);
+            if (t == null || penangan == null || urlHttp == null) {
+                return;
+            }
+            String mime = t.mimeListener;
+            act.runOnUiThread(() -> penangan.tangani(urlHttp, null, mime));
         }
 
         boolean buangBilaBelumMulai(String token) {
@@ -362,8 +517,7 @@ public final class Unduhan {
             } catch (Exception e) {
                 tugas.remove(token);
                 String sebab = e.getMessage() == null ? e.toString() : e.getMessage();
-                notifGagal(act, t.idNotif, t.nama, sebab);
-                toast(act, "Gagal mengunduh: " + sebab);
+                laporkanGagal(act, t.idNotif, t.nama, sebab, t.kunci);
                 return false;
             }
         }
@@ -407,6 +561,7 @@ public final class Unduhan {
                 }
                 Uri uri = t.tujuan.selesai(act);
                 t.tujuan = null;
+                catatBerhasil(t.kunci);
                 notifSelesai(act, t.idNotif, t.nama, uri, t.mime);
                 toast(act, "Tersimpan di Download: " + t.nama);
             } catch (Exception e) {
@@ -414,8 +569,7 @@ public final class Unduhan {
                     t.tujuan.batal(act);
                 }
                 String sebab = e.getMessage() == null ? e.toString() : e.getMessage();
-                notifGagal(act, t.idNotif, t.nama, sebab);
-                toast(act, "Gagal mengunduh: " + sebab);
+                laporkanGagal(act, t.idNotif, t.nama, sebab, t.kunci);
             }
         }
 
@@ -428,12 +582,12 @@ public final class Unduhan {
             if (t.tujuan != null) {
                 t.tujuan.batal(act);
             }
-            notifGagal(act, t.idNotif, t.nama, sebab);
-            toast(act, "Gagal mengunduh: " + sebab);
+            laporkanGagal(act, t.idNotif, t.nama, sebab, t.kunci);
         }
     }
 
     private static final class TugasBlob {
+        String kunci;
         String cd;
         String mimeListener;
         String mime;
