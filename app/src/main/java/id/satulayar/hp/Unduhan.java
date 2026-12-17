@@ -72,6 +72,8 @@ public final class Unduhan {
     // media yang sama baru saja berhasil disimpan.
     private static final Map<String, Long> PEMICU_TERAKHIR = new ConcurrentHashMap<>();
     private static final Map<String, Long> BERHASIL_TERAKHIR = new ConcurrentHashMap<>();
+    private static final java.util.Set<Integer> NOTIF_FINAL =
+            java.util.Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     private static String kunci(String url) {
         return url.startsWith("data:")
@@ -540,6 +542,18 @@ public final class Unduhan {
                         t.persenTerakhir = persen;
                         notifProgres(act, t.idNotif, t.nama, t.tertulis, t.total);
                     }
+                    if (t.tertulis >= t.total) {
+                        // Byte sudah lengkap. Bila halaman tidak kunjung
+                        // memanggil selesai (pindah halaman, skrip mati),
+                        // finalkan dari Java supaya notifikasi tidak
+                        // nyangkut di 100% selamanya.
+                        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                            TugasBlob masih = tugas.get(token);
+                            if (masih == t && t.tertulis >= t.total) {
+                                selesai(token);
+                            }
+                        }, 8000);
+                    }
                 }
                 return true;
             } catch (Exception e) {
@@ -615,7 +629,22 @@ public final class Unduhan {
                 ContentValues nilai = new ContentValues();
                 nilai.put(MediaStore.Downloads.IS_PENDING, 0);
                 ctx.getContentResolver().update(uriMediaStore, nilai, null, null);
+                long ukuran = -1;
+                try (android.database.Cursor c = ctx.getContentResolver().query(
+                        uriMediaStore,
+                        new String[]{MediaStore.Downloads.SIZE}, null, null, null)) {
+                    if (c != null && c.moveToFirst()) {
+                        ukuran = c.getLong(0);
+                    }
+                } catch (Exception ignored) {
+                }
+                if (ukuran == 0) {
+                    throw new Exception("Berkas di folder Download kosong");
+                }
                 return uriMediaStore;
+            }
+            if (!berkas.isFile() || berkas.length() == 0) {
+                throw new Exception("Berkas di folder Download tidak ditemukan");
             }
             MediaScannerConnection.scanFile(ctx,
                     new String[]{berkas.getAbsolutePath()}, null, null);
@@ -720,6 +749,9 @@ public final class Unduhan {
 
     private static void notifProgres(Context ctx, int id, String nama,
                                      long tertulis, long total) {
+        if (NOTIF_FINAL.contains(id)) {
+            return; // progres telat tidak menimpa notifikasi selesai/gagal
+        }
         try {
             NotificationManager nm = manajerNotif(ctx);
             if (nm == null) {
@@ -732,7 +764,9 @@ public final class Unduhan {
                     .setOnlyAlertOnce(true);
             if (total > 0) {
                 int persen = (int) (tertulis * 100 / total);
-                b.setContentText(persen + "% • " + ukuran(tertulis)
+                b.setContentText(persen >= 100
+                        ? "100% • menyelesaikan…"
+                        : persen + "% • " + ukuran(tertulis)
                         + " dari " + ukuran(total));
                 b.setProgress(100, persen, false);
             } else {
@@ -746,16 +780,26 @@ public final class Unduhan {
 
     private static void notifSelesai(Context ctx, int id, String nama,
                                      Uri uri, String mime) {
+        NOTIF_FINAL.add(id);
+        NotificationManager nm = manajerNotif(ctx);
+        if (nm == null) {
+            return;
+        }
+        // Batalkan notifikasi progres ongoing dulu, baru tampilkan yang
+        // selesai: sebagian HP tidak mengganti notifikasi ongoing dengan
+        // benar bila hanya ditimpa id yang sama.
         try {
-            NotificationManager nm = manajerNotif(ctx);
-            if (nm == null) {
-                return;
-            }
-            Notification.Builder b = pembangunNotif(ctx)
-                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle("Unduhan selesai")
-                    .setContentText(nama + " • folder Download")
-                    .setAutoCancel(true);
+            nm.cancel(id);
+        } catch (Exception ignored) {
+        }
+        Notification.Builder b = pembangunNotif(ctx)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("Selesai mengunduh " + nama)
+                .setContentText("Tersimpan di folder Download")
+                .setOngoing(false)
+                .setProgress(0, 0, false)
+                .setAutoCancel(true);
+        try {
             if (uri != null) {
                 Intent buka = new Intent(Intent.ACTION_VIEW);
                 buka.setDataAndType(uri, mime != null ? mime : "*/*");
@@ -767,15 +811,32 @@ public final class Unduhan {
                 b.setContentIntent(PendingIntent.getActivity(ctx, id, buka, bendera));
             }
             nm.notify(id, b.build());
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            // Apa pun yang gagal, notifikasi selesai tetap harus tampil
+            // menggantikan progres yang nyangkut.
+            try {
+                nm.notify(id, pembangunNotif(ctx)
+                        .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                        .setContentTitle("Selesai mengunduh " + nama)
+                        .setContentText("Tersimpan di folder Download")
+                        .setOngoing(false)
+                        .setAutoCancel(true)
+                        .build());
+            } catch (Exception ignored) {
+            }
         }
     }
 
     private static void notifGagal(Context ctx, int id, String nama, String sebab) {
+        NOTIF_FINAL.add(id);
         try {
             NotificationManager nm = manajerNotif(ctx);
             if (nm == null) {
                 return;
+            }
+            try {
+                nm.cancel(id);
+            } catch (Exception ignored) {
             }
             nm.notify(id, pembangunNotif(ctx)
                     .setSmallIcon(android.R.drawable.stat_notify_error)
@@ -783,6 +844,8 @@ public final class Unduhan {
                             + (nama == null ? "" : " " + nama))
                     .setContentText(sebab)
                     .setStyle(new Notification.BigTextStyle().bigText(sebab))
+                    .setOngoing(false)
+                    .setProgress(0, 0, false)
                     .setAutoCancel(true)
                     .build());
         } catch (Exception ignored) {

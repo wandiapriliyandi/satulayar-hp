@@ -1,4 +1,4 @@
-# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.7.2 JADI + REPO GITHUB
+# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.7.3 JADI + REPO GITHUB
 
 - Dibuat: 16 Des 2026 malam WIB, atas perintah Wandi via WhatsApp:
   "Buatkan SatuLayar versi HP (APK)". Tambahan malam yang sama: VPN khusus
@@ -46,13 +46,13 @@
 
 ## Hasil
 
-- APK terbaru: `SatuLayarHP-v1.7.2.apk` di folder ini (menimpa v1.7.1)
+- APK terbaru: `SatuLayarHP-v1.7.3.apk` di folder ini (menimpa v1.7.2)
   - Ukuran: **2.959.622 byte** (±2,8 MB — mesin WireGuard native
     arm64-v8a + armeabi-v7a; v1.0.0 tanpa VPN hanya 96.086 byte)
-  - SHA256: `fa1034480738732bfaaa227f9fffce64f49077955fb8c4c3806407d332106f42`
-  - Paket: `id.satulayar.hp`, versionCode 14, versionName 1.7.2
-  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.7.2
-  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.2.apk
+  - SHA256: `fd8cee5a97ad2b3208e978490b24583f689202b8f3b09fc2ab89af2ce2b8d10a`
+  - Paket: `id.satulayar.hp`, versionCode 15, versionName 1.7.3
+  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.7.3
+  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.3.apk
     (blob SHA di repo identik dengan berkas lokal; unggah aset rilis via
     uploads.github.com ditolak 401 karena host itu tidak terdaftar di
     kredensial GitHub Muse, jadi APK ditaruh di folder rilis/ repo)
@@ -354,7 +354,18 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
 - Bukti mesin: build v1.7.2 lulus, audit kelas 0 hilang, sintaks kedua
   skrip JS lolos node --check, simulasi penjaga di Node lulus (blob
   dicabut tetap terbaca isinya), tanda tangan sama dengan versi
-  sebelumnya. Bukti akhir tetap unduh video Muse di HP Wandi.
+  sebelumnya.
+- Uji HP 17 Des 16.05 WIB: unduhan video Muse jalan sampai 100%
+  (32,5 MB) — penjaga blob terbukti bekerja di HP asli — tetapi
+  notifikasi tetap "Mengunduh … 100%" tidak berubah selesai.
+- v1.7.3 memperbaiki notifikasi final: notifikasi progres ongoing
+  dibatalkan dulu sebelum notifikasi "Selesai mengunduh <nama>" tampil
+  (bar hilang, ongoing lepas, ketuk membuka berkas, bisa digeser hilang;
+  gagal jadi "Gagal mengunduh <nama>" + sebab). Progres telat tidak bisa
+  menimpa notifikasi final. Watchdog Java memfinalkan unduhan blob yang
+  byte-nya sudah lengkap bila halaman tidak memanggil selesai. Berkas
+  diverifikasi ada dan tidak kosong di folder Download sebelum pesan
+  selesai tampil.
 
 ## Batasan jujur fase 1
 

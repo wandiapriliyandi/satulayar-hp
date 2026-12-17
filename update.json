@@ -1,6 +1,6 @@
 {
-  "versionCode": 14,
-  "versionName": "1.7.2",
-  "apkUrl": "https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.2.apk",
-  "catatan": "Unduh video/foto dari halaman (mis. Muse) tidak lagi gagal Failed to fetch: blob yang dicabut halaman tetap terbaca, satu aksi hanya satu unduhan, pesan berhasil/gagal tidak lagi bertentangan."
+  "versionCode": 15,
+  "versionName": "1.7.3",
+  "apkUrl": "https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.3.apk",
+  "catatan": "Notifikasi unduhan kini benar-benar berubah jadi Selesai mengunduh sesudah 100% (bar hilang, bisa diketuk untuk membuka berkas, bisa digeser hilang), tidak nyangkut di Mengunduh lagi."
 }
