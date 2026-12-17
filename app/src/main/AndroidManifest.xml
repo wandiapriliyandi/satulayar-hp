@@ -11,6 +11,12 @@
     <!-- Untuk memasang pembaruan APK dari Pengaturan (izin per aplikasi
          tetap diminta Android ke pengguna). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Unduhan foto/video/berkas dari layanan disimpan ke folder Download.
+         Android 10+ lewat MediaStore tanpa izin; izin tulis hanya 7-9. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <!-- Notifikasi progres/selesai unduhan (Android 13+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />

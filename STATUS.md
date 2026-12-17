@@ -1,4 +1,4 @@
-# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.7.0 JADI + REPO GITHUB
+# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.7.1 JADI + REPO GITHUB
 
 - Dibuat: 16 Des 2026 malam WIB, atas perintah Wandi via WhatsApp:
   "Buatkan SatuLayar versi HP (APK)". Tambahan malam yang sama: VPN khusus
@@ -31,6 +31,10 @@
   22.22 WIB "ad mslah. login google. jd tiap page harus login" → v1.7.0:
   profil login bersama per kelompok akun (a91/a92/a93), cukup login
   sekali per kelompok; default tetap profil sendiri (migrasi aman).
+  17 Des 15.16 WIB "apk satu layar g bisa download ya? foto video gagal
+  mengunduh" → v1.7.1: unduhan foto/video/berkas dikerjakan di dalam
+  aplikasi (sebelumnya dilempar ke browser luar tanpa cookie profil dan
+  URL blob: tidak bisa dibuka di sana — itu penyebab gagalnya).
 - Konsep sama dengan desktop (~/workspace/sodium-rebrand/STATUS.md):
   **hub layanan dalam satu jendela, BUKAN browser bebas** (keputusan Wandi
   10 Des 2026: browsing bebas dibatalkan). Tidak ada address bar/tab bebas.
@@ -42,13 +46,13 @@
 
 ## Hasil
 
-- APK terbaru: `SatuLayarHP-v1.7.0.apk` di folder ini (menimpa v1.6.1)
-  - Ukuran: **2.947.334 byte** (±2,8 MB — mesin WireGuard native
+- APK terbaru: `SatuLayarHP-v1.7.1.apk` di folder ini (menimpa v1.7.0)
+  - Ukuran: **2.959.622 byte** (±2,8 MB — mesin WireGuard native
     arm64-v8a + armeabi-v7a; v1.0.0 tanpa VPN hanya 96.086 byte)
-  - SHA256: `3193b1a1488d8b67a0455dac58627e7444648419fe16d3dc9f09cd34b407104f`
-  - Paket: `id.satulayar.hp`, versionCode 12, versionName 1.7.0
-  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.7.0
-  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.0.apk
+  - SHA256: `c97669cc5aedba39b1b74d1762e62c0cd91cad54ff42821494ad728240c67611`
+  - Paket: `id.satulayar.hp`, versionCode 13, versionName 1.7.1
+  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.7.1
+  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.1.apk
     (blob SHA di repo identik dengan berkas lokal; unggah aset rilis via
     uploads.github.com ditolak 401 karena host itu tidak terdaftar di
     kredensial GitHub Muse, jadi APK ditaruh di folder rilis/ repo)
@@ -289,6 +293,44 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
   4. Buat GitHub Release tag vX.Y.Z dengan catatan + SHA256 APK.
   5. Verifikasi update.json publik dan blob SHA APK di repo identik lokal.
 
+## Unduhan foto/video/berkas (v1.7.1)
+
+- Penyebab gagal yang ditemukan (17 Des 2026): `DownloadListener` lama
+  hanya melempar URL ke browser luar. Cookie sesi profil layanan tidak
+  ikut (unduhan yang butuh login ditolak server) dan URL `blob:`/`data:`
+  milik halaman tidak bisa dibuka aplikasi lain sama sekali — persis pola
+  unduh foto/video WhatsApp Web/Gmail. STATUS lama pun mencatat batas ini.
+- Sekarang unduhan dikerjakan aplikasi sendiri (`Unduhan.java`):
+  http/https diunduh di proses aplikasi (ikut VPN khusus SatuLayar) dengan
+  cookie profil layanan, user-agent yang sama, dan Referer halaman;
+  pengalihan diikuti manual supaya cookie tiap host benar. `blob:` dibaca
+  di dalam halaman (fetch per potongan 192 KB ke jembatan Java bertoken
+  sekali pakai dari Java, jadi halaman tidak bisa menulis berkas sendiri).
+  `data:` didekode langsung. Popup window.open blob/data juga ditangani.
+- Tekan lama foto/video/tautan di layanan → menu "Unduh … ke folder
+  Download" (+ buka di browser luar / salin tautan). Elemen `<video>`
+  dicari lewat elementFromPoint bila hit-test WebView tidak mengenalnya.
+- Hasil masuk folder Download HP: MediaStore Downloads (Android 10+,
+  tanpa izin), folder publik Download (Android 7-9, izin tulis diminta
+  saat pertama unduh). Nama berkas dari Content-Disposition (termasuk
+  RFC 5987) > nama di URL > foto/video/dokumen + cap waktu, selalu
+  berekstensi sesuai mime dan bebas path traversal (`NamaBerkas.java`,
+  uji JVM `tools/UjiUnduhan.java` 13 lulus).
+- Notifikasi progres + selesai (ketuk untuk membuka berkas) / gagal dengan
+  sebabnya, plus toast. Server yang mengembalikan halaman HTML padahal
+  yang diminta foto/video/dokumen dilaporkan gagal apa adanya (sesi login
+  tidak diterima), bukan disimpan sebagai berkas rusak.
+- Jalur unduh APK pembaruan dicek hidup 17 Des 2026: update.json dan APK
+  v1.7.0 di raw.githubusercontent.com menjawab 200, content-type dan
+  ukuran benar, tanpa pengalihan — servernya sehat. Diperkeras juga:
+  cek pembaruan anti-cache CDN, unduh APK dua percobaan dengan lanjut
+  Range, dan APK hasil unduhan diverifikasi (paket + versi lebih baru)
+  sebelum pemasang dibuka.
+- Bukti mesin: build v1.7.1 lulus, audit kelas lulus (0 hilang), tanda
+  tangan sama persis dengan v1.7.0 (update menimpa, data tidak hilang),
+  string unduhan + profil + VPN ada di dex. Belum diuji di HP Wandi:
+  unduh foto/video asli dari layanannya adalah bukti akhirnya.
+
 ## Batasan jujur fase 1
 
 - Layanan yang tetap aktif di latar pun tidak menerima notifikasi push
@@ -302,8 +344,10 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
   menolak di sebagian HP. Belum teruji di HP Wandi.
 - WhatsApp Web di HP yang sama sulit ditautkan (perlu pindai QR dari HP
   utama); layanan ini berguna bila akun WA utama ada di HP lain.
-- Unduhan dari halaman web diteruskan ke browser luar (cookie profil tidak
-  ikut, jadi unduhan yang butuh login bisa gagal). Unggah berkas didukung.
+- Unduhan dari halaman web dikerjakan di dalam aplikasi sejak v1.7.1
+  (lihat seksi Unduhan). Batas jujur: berkas blob di atas ±2 GB ditolak;
+  video yang hanya bisa diputar streaming (MSE/DRM, tanpa berkas utuh di
+  halaman) tidak bisa diunduh sebagai berkas. Unggah berkas didukung.
 - Tidak ada notifikasi layanan, tidak ada jalan latar belakang, tidak ada
   kunci PIN/biometrik seperti desktop, tidak ada impor/ekspor daftar layanan.
 - `usesCleartextTraffic=true`: layanan http (termasuk server lokal) diizinkan
@@ -316,7 +360,7 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
 1. Uji HP Wandi: status profil, isolasi dua akun, login tiap layanan bawaan,
    dan VPN dengan config Proton VPN Free milik Wandi (impor, nyalakan,
    cek IP layanan berubah sedangkan aplikasi lain tidak).
-2. Unduhan di dalam aplikasi memakai cookie profil (DownloadManager).
+2. ~~Unduhan di dalam aplikasi memakai cookie profil~~ — selesai v1.7.1.
 3. Kunci aplikasi (PIN/biometrik) seperti desktop.
 4. Notifikasi / layanan tetap hidup di latar belakang.
 5. Impor/ekspor daftar layanan; urutan layanan bisa digeser.

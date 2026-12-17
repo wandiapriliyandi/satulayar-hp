@@ -72,6 +72,7 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
 
+    private static final int REQ_TULIS_UNDUHAN = 43;
     private static final int REQ_IMPOR_CONF = 52;
     private static final int REQ_FILE = 41;
     private static final int REQ_MEDIA = 42;
@@ -84,6 +85,9 @@ public class MainActivity extends Activity {
         Layanan layanan;
         WebView webView;
         CookieManager cookieManager;
+        Unduhan.Jembatan jembatanUnduh;
+        float sentuhX;
+        float sentuhY;
         FrameLayout wadah;
         LinearLayout errorView;
         TextView errorPesan;
@@ -117,6 +121,7 @@ public class MainActivity extends Activity {
     private TextView ringkasanDashboard;
     private LinearLayout daftarSidebar;
 
+    private Runnable unduhanMenungguIzin;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest izinWebTertunda;
 
@@ -343,7 +348,7 @@ public class MainActivity extends Activity {
         status.setLayoutParams(statusLp);
         isi.addView(status);
 
-        TextView kaki = Ui.text(this, "SatuLayar HP v1.7.0", 12, Ui.MUTED, false);
+        TextView kaki = Ui.text(this, "SatuLayar HP v" + namaVersiTerpasang(), 12, Ui.MUTED, false);
         kaki.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams kakiLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -825,10 +830,21 @@ public class MainActivity extends Activity {
 
         panel.webView.setWebViewClient(new KlienWeb(panel));
         panel.webView.setWebChromeClient(new KlienChrome(panel));
-        panel.webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, len) -> {
-            bukaDiLuar(url);
-            Toast.makeText(this, "Unduhan dibuka di browser luar", Toast.LENGTH_SHORT).show();
+        // Unduhan dikerjakan aplikasi sendiri dengan cookie profil layanan.
+        // Dulu dilempar ke browser luar: cookie tidak ikut dan URL blob:
+        // tidak bisa dibuka di sana, jadi unduh foto/video selalu gagal.
+        panel.jembatanUnduh = new Unduhan.Jembatan(this);
+        panel.webView.addJavascriptInterface(panel.jembatanUnduh, "SatuLayarUnduh");
+        panel.webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, len) ->
+                tanganiUnduhan(panel, url, userAgent, contentDisposition, mimeType));
+        panel.webView.setOnTouchListener((v, e) -> {
+            if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                panel.sentuhX = e.getX();
+                panel.sentuhY = e.getY();
+            }
+            return false;
         });
+        panel.webView.setOnLongClickListener(v -> menuTekanLama(panel));
 
         panel.wadah.addView(panel.webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -874,6 +890,99 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Tidak ada aplikasi untuk membuka tautan ini",
                     Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void tanganiUnduhan(Panel panel, String url, String userAgent,
+                                String contentDisposition, String mimeType) {
+        Unduhan.tangani(this, panel.webView, panel.cookieManager,
+                panel.jembatanUnduh, url, userAgent, contentDisposition,
+                mimeType, this::pastikanBolehTulisUnduhan);
+    }
+
+    /** Android 10+ folder Download lewat MediaStore tanpa izin; 7-9 perlu izin tulis. */
+    private boolean pastikanBolehTulisUnduhan(Runnable lanjut) {
+        if (android.os.Build.VERSION.SDK_INT >= 29
+                || checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED) {
+            return true;
+        }
+        unduhanMenungguIzin = lanjut;
+        requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                REQ_TULIS_UNDUHAN);
+        return false;
+    }
+
+    /** Tekan lama foto/video/tautan: tawarkan unduh ke folder Download. */
+    private boolean menuTekanLama(final Panel panel) {
+        WebView.HitTestResult hasil = panel.webView.getHitTestResult();
+        int jenis = hasil == null ? WebView.HitTestResult.UNKNOWN_TYPE : hasil.getType();
+        String extra = hasil == null ? null : hasil.getExtra();
+        if (extra != null && (jenis == WebView.HitTestResult.IMAGE_TYPE
+                || jenis == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)) {
+            dialogUnduh(panel, extra, "foto");
+            return true;
+        }
+        if (extra != null && jenis == WebView.HitTestResult.SRC_ANCHOR_TYPE) {
+            dialogUnduh(panel, extra, "tautan");
+            return true;
+        }
+        // Elemen <video> sering tidak terbaca hit-test; tanya halaman langsung.
+        float skala = panel.webView.getScale();
+        if (skala <= 0) {
+            skala = getResources().getDisplayMetrics().density;
+        }
+        String skrip = "(()=>{let e=document.elementFromPoint("
+                + (panel.sentuhX / skala) + "," + (panel.sentuhY / skala) + ");"
+                + "for(let i=0;e&&i<6;i++,e=e.parentElement){"
+                + "if(e.tagName==='VIDEO'&&(e.currentSrc||e.src))"
+                + "return 'video|'+(e.currentSrc||e.src);"
+                + "if(e.tagName==='IMG'&&(e.currentSrc||e.src))"
+                + "return 'foto|'+(e.currentSrc||e.src);"
+                + "if(e.tagName==='A'&&e.href)return 'tautan|'+e.href;}"
+                + "return '';})()";
+        panel.webView.evaluateJavascript(skrip, nilai -> {
+            try {
+                String teks = new org.json.JSONArray("[" + nilai + "]").optString(0, "");
+                int pisah = teks.indexOf('|');
+                if (pisah > 0) {
+                    dialogUnduh(panel, teks.substring(pisah + 1),
+                            teks.substring(0, pisah));
+                }
+            } catch (Exception ignored) {
+            }
+        });
+        return false; // biarkan seleksi teks halaman tetap bekerja
+    }
+
+    private void dialogUnduh(final Panel panel, final String url, String jenis) {
+        if (url == null || url.isEmpty()) {
+            return;
+        }
+        boolean http = UrlUtil.isHttp(url);
+        java.util.List<String> item = new ArrayList<>();
+        item.add("Unduh " + jenis + " ke folder Download");
+        if (http) {
+            item.add("Buka di browser luar");
+        }
+        item.add("Salin tautan");
+        new AlertDialog.Builder(this)
+                .setTitle(panel.layanan.nama)
+                .setItems(item.toArray(new CharSequence[0]), (dialog, which) -> {
+                    String dipilih = item.get(which);
+                    if (dipilih.startsWith("Unduh")) {
+                        tanganiUnduhan(panel, url,
+                                panel.webView.getSettings().getUserAgentString(),
+                                null, null);
+                    } else if (dipilih.startsWith("Buka")) {
+                        bukaDiLuar(url);
+                    } else {
+                        ClipboardManager cm = (ClipboardManager)
+                                getSystemService(Context.CLIPBOARD_SERVICE);
+                        cm.setPrimaryClip(ClipData.newPlainText("tautan", url));
+                        Toast.makeText(this, "Tautan disalin", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
     }
 
     // ---- Menu ----
@@ -1522,10 +1631,13 @@ public class MainActivity extends Activity {
             String namaVersi = null;
             boolean adaBaru = false;
             try {
-                HttpURLConnection conn = (HttpURLConnection)
-                        new URL(URL_MANIFEST_PEMBARUAN).openConnection();
+                HttpURLConnection conn = (HttpURLConnection) new URL(
+                        URL_MANIFEST_PEMBARUAN + "?t=" + System.currentTimeMillis())
+                        .openConnection();
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(15000);
+                conn.setUseCaches(false);
+                conn.setRequestProperty("Cache-Control", "no-cache");
                 conn.setRequestProperty("User-Agent", "SatuLayarHP/" + namaVersiTerpasang());
                 if (conn.getResponseCode() != 200) {
                     throw new Exception("Server menjawab " + conn.getResponseCode());
@@ -1592,42 +1704,30 @@ public class MainActivity extends Activity {
         }
         statusPembaruan.setText("Mengunduh versi " + namaVersiPembaruan + "…");
         tombolPasangPembaruan.setVisibility(View.GONE);
-        final String url = urlApkPembaruan;
+        final String urlAwal = urlApkPembaruan;
         new Thread(() -> {
             String gagal = null;
-            try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-                conn.setConnectTimeout(20000);
-                conn.setReadTimeout(60000);
-                conn.setInstanceFollowRedirects(true);
-                conn.setRequestProperty("User-Agent", "SatuLayarHP/" + namaVersiTerpasang());
-                if (conn.getResponseCode() != 200) {
-                    throw new Exception("Server menjawab " + conn.getResponseCode());
-                }
-                long total = conn.getContentLengthLong();
-                File tujuan = new File(getCacheDir(), BerkasProvider.NAMA_BERKAS);
-                long terunduh = 0;
-                try (InputStream in = conn.getInputStream();
-                     FileOutputStream fos = new FileOutputStream(tujuan)) {
-                    byte[] buf = new byte[16384];
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        fos.write(buf, 0, n);
-                        terunduh += n;
-                        if (total > 0) {
-                            final int persen = (int) (terunduh * 100 / total);
-                            runOnUiThread(() -> statusPembaruan.setText(
-                                    "Mengunduh versi " + namaVersiPembaruan
-                                            + "… " + persen + "%"));
+            File tujuan = new File(getCacheDir(), BerkasProvider.NAMA_BERKAS);
+            tujuan.delete();
+            // Dua percobaan; percobaan kedua melanjutkan (Range) bila server
+            // mendukung, supaya jaringan putus di tengah tidak mengulang nol.
+            for (int percobaan = 0; percobaan < 2; percobaan++) {
+                try {
+                    unduhApkPembaruan(urlAwal, tujuan);
+                    gagal = null;
+                    break;
+                } catch (Exception e) {
+                    gagal = e.getMessage() == null ? e.toString() : e.getMessage();
+                    if (percobaan == 0) {
+                        final String sebab = gagal;
+                        runOnUiThread(() -> statusPembaruan.setText(
+                                "Unduhan terganggu (" + sebab + "), mencoba lagi…"));
+                        try {
+                            Thread.sleep(1200);
+                        } catch (InterruptedException ignored) {
                         }
                     }
                 }
-                if (total > 0 && terunduh != total) {
-                    throw new Exception("Unduhan tidak lengkap (" + terunduh
-                            + " dari " + total + " byte)");
-                }
-            } catch (Exception e) {
-                gagal = e.getMessage() == null ? e.toString() : e.getMessage();
             }
             final String gagalAkhir = gagal;
             runOnUiThread(() -> {
@@ -1652,6 +1752,96 @@ public class MainActivity extends Activity {
                 }
             });
         }, "unduh-pembaruan").start();
+    }
+
+    /** Unduh APK pembaruan (lanjutkan bila ada sisa) lalu verifikasi isinya. */
+    private void unduhApkPembaruan(String urlAwal, File tujuan) throws Exception {
+        long sudahAda = tujuan.isFile() ? tujuan.length() : 0;
+        String url = urlAwal;
+        HttpURLConnection conn = null;
+        boolean lanjutkan = false;
+        long total = -1;
+        for (int lompat = 0; lompat <= 8; lompat++) {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(20000);
+            conn.setReadTimeout(60000);
+            conn.setInstanceFollowRedirects(false);
+            conn.setUseCaches(false);
+            conn.setRequestProperty("User-Agent", "SatuLayarHP/" + namaVersiTerpasang());
+            conn.setRequestProperty("Accept-Encoding", "identity");
+            if (sudahAda > 0) {
+                conn.setRequestProperty("Range", "bytes=" + sudahAda + "-");
+            }
+            int kode = conn.getResponseCode();
+            if (kode == 301 || kode == 302 || kode == 303
+                    || kode == 307 || kode == 308) {
+                String lokasi = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (lokasi == null || lompat == 8) {
+                    throw new Exception("Pengalihan unduhan tidak valid");
+                }
+                url = new URL(new URL(url), lokasi).toString();
+                continue;
+            }
+            if (kode == 206 && sudahAda > 0) {
+                lanjutkan = true;
+                long sisa = conn.getContentLengthLong();
+                total = sisa > 0 ? sudahAda + sisa : -1;
+            } else if (kode == 200) {
+                lanjutkan = false;
+                sudahAda = 0;
+                total = conn.getContentLengthLong();
+            } else {
+                throw new Exception("Server menjawab " + kode);
+            }
+            break;
+        }
+        long terunduh = sudahAda;
+        int persenTerakhir = -1;
+        try (InputStream in = conn.getInputStream();
+             FileOutputStream fos = new FileOutputStream(tujuan, lanjutkan)) {
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                fos.write(buf, 0, n);
+                terunduh += n;
+                if (total > 0) {
+                    int persen = (int) (terunduh * 100 / total);
+                    if (persen != persenTerakhir) {
+                        persenTerakhir = persen;
+                        final int p = persen;
+                        runOnUiThread(() -> statusPembaruan.setText(
+                                "Mengunduh versi " + namaVersiPembaruan
+                                        + "… " + p + "%"));
+                    }
+                }
+            }
+        }
+        if (total > 0 && terunduh != total) {
+            throw new Exception("Unduhan tidak lengkap (" + terunduh
+                    + " dari " + total + " byte)");
+        }
+        // Jangan buka pemasang untuk berkas rusak/bukan APK SatuLayar:
+        // pemasang hanya akan bilang gagal tanpa sebab yang jelas.
+        PackageInfo arsip;
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            arsip = getPackageManager().getPackageArchiveInfo(
+                    tujuan.getAbsolutePath(), PackageManager.PackageInfoFlags.of(0));
+        } else {
+            arsip = getPackageManager().getPackageArchiveInfo(
+                    tujuan.getAbsolutePath(), 0);
+        }
+        if (arsip == null || !getPackageName().equals(arsip.packageName)) {
+            tujuan.delete();
+            throw new Exception("Berkas terunduh bukan APK SatuLayar yang valid");
+        }
+        long kodeArsip = android.os.Build.VERSION.SDK_INT >= 28
+                ? arsip.getLongVersionCode() : arsip.versionCode;
+        if (kodeArsip <= kodeVersiTerpasang()) {
+            tujuan.delete();
+            throw new Exception("APK terunduh bukan versi yang lebih baru ("
+                    + arsip.versionName + ")");
+        }
     }
 
     // ---- VPN khusus SatuLayar (di halaman Pengaturan) ----
@@ -1899,6 +2089,18 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
                                            int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_TULIS_UNDUHAN) {
+            Runnable lanjut = unduhanMenungguIzin;
+            unduhanMenungguIzin = null;
+            boolean diberikan = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (diberikan && lanjut != null) {
+                lanjut.run();
+            } else if (lanjut != null) {
+                Toast.makeText(this, "Izin folder Download ditolak, "
+                        + "unduhan dibatalkan", Toast.LENGTH_LONG).show();
+            }
+        }
         if (requestCode == REQ_MEDIA && izinWebTertunda != null) {
             List<String> diberikan = new ArrayList<>();
             for (String sumber : izinWebTertunda.getResources()) {
@@ -1934,7 +2136,8 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             String url = request.getUrl().toString();
-            if (UrlUtil.isHttp(url) || url.startsWith("about:") || url.startsWith("data:")) {
+            if (UrlUtil.isHttp(url) || url.startsWith("about:") || url.startsWith("data:")
+                    || url.startsWith("blob:")) {
                 return false;
             }
             try {
@@ -2023,10 +2226,19 @@ public class MainActivity extends Activity {
         public boolean onCreateWindow(WebView view, boolean isDialog,
                                       boolean isUserGesture, android.os.Message resultMsg) {
             WebView sementara = new WebView(MainActivity.this);
+            sementara.setDownloadListener((url, userAgent, contentDisposition, mimeType, len) ->
+                    tanganiUnduhan(panel, url, userAgent, contentDisposition, mimeType));
             sementara.setWebViewClient(new WebViewClient() {
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
-                    panel.webView.loadUrl(request.getUrl().toString());
+                    String url = request.getUrl().toString();
+                    if (url.startsWith("blob:") || url.startsWith("data:")) {
+                        tanganiUnduhan(panel, url,
+                                panel.webView.getSettings().getUserAgentString(),
+                                null, null);
+                    } else {
+                        panel.webView.loadUrl(url);
+                    }
                     return true;
                 }
             });

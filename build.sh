@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build manual SatuLayar HP v1.7.0 — pipeline yang sama dengan aplikasi Wandi
+# Build manual SatuLayar HP v1.7.1 — pipeline yang sama dengan aplikasi Wandi
 # lain di VM ini (Gradle tidak dipakai): aapt2 -> javac -> d8 -> zipalign ->
 # apksigner. Aplikasi native murni (tanpa Capacitor), hanya androidx.webkit
 # untuk API profil terpisah (ProfileStore / WebViewCompat.setProfile) dan
@@ -12,8 +12,8 @@ BT=$SDK/build-tools/34.0.0
 ANDROID_JAR=$SDK/platforms/android-34/android.jar
 PROJ=/home/hatch/workspace/satulayar-hp
 MB=/home/hatch/mbuild
-WORK=$MB/satulayarhp170
-OUT="$PROJ/SatuLayarHP-v1.7.0.apk"
+WORK=$MB/satulayarhp171
+OUT="$PROJ/SatuLayarHP-v1.7.1.apk"
 
 WEBKIT=$MB/aars/webkit-1.9.0/classes.jar
 ANNOTATION=$MB/deps/annotation-1.7.0.jar
@@ -34,7 +34,7 @@ echo "== 1. aapt2 compile + link =="
   -I "$ANDROID_JAR" \
   --auto-add-overlay \
   --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 12 --version-name 1.7.0 \
+  --version-code 13 --version-name 1.7.1 \
   -R "$WORK/res/app.zip"
 
 echo "== 2. kelas Pair saja dari androidx.core (satu-satunya rujukan core dari webkit) =="
