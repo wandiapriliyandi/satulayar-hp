@@ -62,10 +62,11 @@ import java.util.Set;
 /**
  * SatuLayar HP: navigasi utama menu sidebar (drawer kiri) seperti desktop.
  * Sidebar berisi pencarian + layanan berkelompok per kategori buka-tutup.
- * Area utama menampilkan layanan terpilih (WebView) atau dashboard.
+ * Area utama menampilkan layanan terpilih (WebView) atau beranda bersih.
+ * Dashboard layanan (pilihan tetap aktif per layanan) ada di Pengaturan.
  * Default hanya satu WebView aktif supaya RAM ringan: pindah layanan
  * menghancurkan WebView sebelumnya. Layanan yang pilihan "Tetap aktif
- * di latar"-nya dinyalakan pengguna di dashboard tetap hidup saat
+ * di latar"-nya dinyalakan pengguna di Pengaturan tetap hidup saat
  * ditinggal. Data login selalu tersimpan di profil terpisah dan URL
  * terakhir disimpan, jadi layanan yang dinonaktifkan pun membuka lagi
  * halaman terakhirnya dengan login tetap ada.
@@ -277,7 +278,7 @@ public class MainActivity extends Activity {
         judulAtas = Ui.text(this, "SatuLayar", 16, Ui.TEXT, true);
         judulAtas.setSingleLine(true);
         judulAtas.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        subJudulAtas = Ui.text(this, "Dashboard layanan", 11, Ui.MUTED, false);
+        subJudulAtas = Ui.text(this, "Pilih layanan dari menu", 11, Ui.MUTED, false);
         subJudulAtas.setSingleLine(true);
         subJudulAtas.setEllipsize(android.text.TextUtils.TruncateAt.END);
         judul.addView(judulAtas);
@@ -325,7 +326,7 @@ public class MainActivity extends Activity {
                 .withEndAction(() -> scrim.setVisibility(View.GONE)).start();
     }
 
-    // ---- Dashboard (area utama sebelum layanan dipilih) ----
+    // ---- Beranda (area utama sebelum layanan dipilih, tanpa dashboard) ----
 
     private ScrollView bangunDashboard() {
         ScrollView scroll = new ScrollView(this);
@@ -336,17 +337,9 @@ public class MainActivity extends Activity {
         isi.setPadding(pad, Ui.dp(this, 16), pad, Ui.dp(this, 24));
         scroll.addView(isi);
 
-        dashboard = new LinearLayout(this);
-        dashboard.setOrientation(LinearLayout.VERTICAL);
-        isi.addView(dashboard, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
         View status = kartuStatus();
-        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        statusLp.topMargin = Ui.dp(this, 12);
-        status.setLayoutParams(statusLp);
-        isi.addView(status);
+        isi.addView(status, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView kaki = Ui.text(this, "SatuLayar HP v" + namaVersiTerpasang(), 12, Ui.MUTED, false);
         kaki.setGravity(Gravity.CENTER);
@@ -368,6 +361,13 @@ public class MainActivity extends Activity {
 
         isi.addView(Ui.text(this, "Pengaturan", 20, Ui.TEXT, true));
 
+        dashboard = new LinearLayout(this);
+        dashboard.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams dashboardLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dashboardLp.topMargin = Ui.dp(this, 12);
+        isi.addView(dashboard, dashboardLp);
+
         kartuVpn = new LinearLayout(this);
         kartuVpn.setOrientation(LinearLayout.VERTICAL);
         isi.addView(kartuVpn, new LinearLayout.LayoutParams(
@@ -382,9 +382,10 @@ public class MainActivity extends Activity {
         layarDashboard.setVisibility(View.GONE);
         layarPengaturan.setVisibility(View.VISIBLE);
         judulAtas.setText("Pengaturan");
-        subJudulAtas.setText("VPN khusus SatuLayar");
+        subJudulAtas.setText("Dashboard layanan, VPN, pembaruan");
         tombolMuatUlang.setVisibility(View.GONE);
         progres.setVisibility(View.GONE);
+        gambarDashboard();
         gambarKartuVpn();
         tutupSidebar();
     }
@@ -495,7 +496,7 @@ public class MainActivity extends Activity {
         sisi.addView(gulir, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        TextView dashboardItem = Ui.text(this, "⌂   Dashboard", 14, Ui.TEXT, true);
+        TextView dashboardItem = Ui.text(this, "⌂   Beranda", 14, Ui.TEXT, true);
         dashboardItem.setPadding(Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 6));
         dashboardItem.setOnClickListener(v -> {
             tampilDashboard();
@@ -711,7 +712,7 @@ public class MainActivity extends Activity {
         layarPengaturan.setVisibility(View.GONE);
         layarDashboard.setVisibility(View.VISIBLE);
         judulAtas.setText("SatuLayar");
-        subJudulAtas.setText("Dashboard layanan");
+        subJudulAtas.setText("Pilih layanan dari menu");
         tombolMuatUlang.setVisibility(View.GONE);
         progres.setVisibility(View.GONE);
         gambarSidebar();
@@ -762,7 +763,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Tutup layanan ini (hancurkan WebView-nya) dan kembali ke dashboard bila aktif. */
+    /** Tutup layanan ini (hancurkan WebView-nya) dan kembali ke beranda bila aktif. */
     private void tutupLayanan(Panel panel) {
         boolean sedangAktif = panel == panelAktif;
         if (sedangAktif) {
@@ -772,7 +773,7 @@ public class MainActivity extends Activity {
         if (sedangAktif) {
             layarDashboard.setVisibility(View.VISIBLE);
             judulAtas.setText("SatuLayar");
-            subJudulAtas.setText("Dashboard layanan");
+            subJudulAtas.setText("Pilih layanan dari menu");
             tombolMuatUlang.setVisibility(View.GONE);
             progres.setVisibility(View.GONE);
             gambarKartuVpn();
@@ -1017,7 +1018,7 @@ public class MainActivity extends Activity {
                         panel.layanan.desktop ? "Matikan mode desktop" : "Aktifkan mode desktop",
                         "Ubah layanan",
                         "Tutup layanan",
-                        "Dashboard",
+                        "Beranda",
                 }, (dialog, which) -> {
                     if (which == 0) {
                         panel.webView.reload();
@@ -1424,7 +1425,7 @@ public class MainActivity extends Activity {
                         if (sedangAktif) {
                             layarDashboard.setVisibility(View.VISIBLE);
                             judulAtas.setText("SatuLayar");
-                            subJudulAtas.setText("Dashboard layanan");
+                            subJudulAtas.setText("Pilih layanan dari menu");
                             tombolMuatUlang.setVisibility(View.GONE);
                         }
                     }
@@ -1460,7 +1461,7 @@ public class MainActivity extends Activity {
     }
 
 
-    // ---- Dashboard: pilihan tetap aktif di latar per layanan ----
+    // ---- Dashboard layanan di Pengaturan: pilihan tetap aktif per layanan ----
 
     private String teksRingkasanDashboard() {
         int diatur = 0;
@@ -1481,8 +1482,10 @@ public class MainActivity extends Activity {
         dashboard.removeAllViews();
         dashboard.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 8));
         dashboard.setBackground(Ui.rounded(Ui.CARD, Ui.CARD_STROKE, 14, this));
-        dashboard.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams dashboardLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dashboardLp.topMargin = Ui.dp(this, 12);
+        dashboard.setLayoutParams(dashboardLp);
 
         dashboard.addView(Ui.text(this, "Dashboard layanan", 15, Ui.TEXT, true));
         TextView penjelasan = Ui.text(this,
