@@ -1,4 +1,4 @@
-# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.7.3 JADI + REPO GITHUB
+# SatuLayar HP — STATUS Fase 1 (+VPN +kategori +sidebar): APK v1.7.4 JADI + REPO GITHUB
 
 - Dibuat: 16 Des 2026 malam WIB, atas perintah Wandi via WhatsApp:
   "Buatkan SatuLayar versi HP (APK)". Tambahan malam yang sama: VPN khusus
@@ -46,13 +46,13 @@
 
 ## Hasil
 
-- APK terbaru: `SatuLayarHP-v1.7.3.apk` di folder ini (menimpa v1.7.2)
+- APK terbaru: `SatuLayarHP-v1.7.4.apk` di folder ini (menimpa v1.7.3)
   - Ukuran: **2.959.622 byte** (±2,8 MB — mesin WireGuard native
     arm64-v8a + armeabi-v7a; v1.0.0 tanpa VPN hanya 96.086 byte)
-  - SHA256: `fd8cee5a97ad2b3208e978490b24583f689202b8f3b09fc2ab89af2ce2b8d10a`
-  - Paket: `id.satulayar.hp`, versionCode 15, versionName 1.7.3
-  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.7.3
-  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.3.apk
+  - SHA256: `91beb5263efe60fd5fd803b98b201649e120c64386c0c65214fdd449dcf02a3f`
+  - Paket: `id.satulayar.hp`, versionCode 16, versionName 1.7.4
+  - Rilis GitHub: https://github.com/wandiapriliyandi/satulayar-hp/releases/tag/v1.7.4
+  - APK publik: https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.4.apk
     (blob SHA di repo identik dengan berkas lokal; unggah aset rilis via
     uploads.github.com ditolak 401 karena host itu tidak terdaftar di
     kredensial GitHub Muse, jadi APK ditaruh di folder rilis/ repo)
@@ -401,3 +401,25 @@ apksigner tetap 34. Sumber: `app/src/main/java/id/satulayar/hp/`
 4. Notifikasi / layanan tetap hidup di latar belakang.
 5. Impor/ekspor daftar layanan; urutan layanan bisa digeser.
 6. Repo GitHub + rilis, bila Wandi meminta (fase 1 lokal saja).
+
+
+## Dashboard pindah ke Pengaturan (v1.7.4, 25 Des 2026)
+
+- Perintah Wandi via WhatsApp (screenshot dashboard layanan): "pinfahkan
+  ini ke pengaturan". Kartu Dashboard layanan (ringkasan + saklar "Tetap
+  aktif di latar" per layanan) sekarang di halaman Pengaturan, paling atas
+  sebelum kartu VPN dan Pembaruan aplikasi. Beranda bersih dari dashboard:
+  hanya kartu status profil terpisah + versi; subjudul "Pilih layanan dari
+  menu"; entri sidebar dan menu atas "Dashboard" menjadi "Beranda".
+- Fungsi saklar, data layanan, profil/login tersimpan, dan perilaku
+  WebView tidak berubah (kode saklar yang sama, hanya wadahnya pindah).
+- Compile di GitHub Actions (`.github/workflows/build.yml` +
+  `ci/build-unsigned.sh`): run 51734986867 sukses dari commit b07f4756,
+  hasil unsigned di branch `ci-build` (SHA256
+  9aa9a5038b7710d99a73d9de811ee8d3b0ace7668b0bd76d4c82b8eb4875a0be).
+  Ditandatangani di luar CI dengan keystore yang sama seperti v1.7.3
+  (sertifikat SHA-256 identik 74058584…f71bd) karena keystore tidak boleh
+  masuk repo publik; token GitHub tidak punya akses Actions secrets.
+- Rilis: GitHub Release v1.7.4 + APK di `rilis/` + `update.json` 1.7.4;
+  juga masuk katalog myApk (repo wandiapriliyandi/apk-wandi folder
+  `satulayar/` + entri katalog + ikon). Uji tampilan di HP Wandi menunggu.

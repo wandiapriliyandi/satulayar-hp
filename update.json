@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "1.7.3",
-  "apkUrl": "https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.3.apk",
-  "catatan": "Notifikasi unduhan kini benar-benar berubah jadi Selesai mengunduh sesudah 100% (bar hilang, bisa diketuk untuk membuka berkas, bisa digeser hilang), tidak nyangkut di Mengunduh lagi."
+  "versionCode": 16,
+  "versionName": "1.7.4",
+  "apkUrl": "https://raw.githubusercontent.com/wandiapriliyandi/satulayar-hp/main/rilis/SatuLayarHP-v1.7.4.apk",
+  "catatan": "Dashboard layanan (saklar Tetap aktif di latar per layanan) pindah ke halaman Pengaturan. Beranda bersih dari dashboard; fungsi saklar, data, dan login tersimpan tidak berubah."
 }
